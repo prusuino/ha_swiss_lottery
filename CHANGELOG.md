@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The card updates itself.** The card file is now served so that the browser asks Home Assistant on every page load whether it has changed, and gets a short "not modified" until an update of the integration brings a new one. A new card version so arrives on its own, without a hard reload. The resource URL needs no `?v=…`; existing resource entries keep working.
+
 ## 0.5.5 — 2026-11-25
 
 - **Fixed: no results since Swisslos rebuilt its website.** The block with the latest draw of all three games is gone from the page footer, so every refresh failed with *swisslos.ch page not understood* and the entities were unavailable. The integration now reads each game's own winning-numbers page: numbers, prize tables, extra games and jackpots from the results on the page, the closing time of the next draw from the page header.

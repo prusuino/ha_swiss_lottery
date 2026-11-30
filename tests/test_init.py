@@ -8,9 +8,11 @@ from unittest.mock import patch
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.swiss_lottery.const import CONF_GAME, CONF_TICKETS, DOMAIN, GAME_EURODREAMS, GAME_EUROMILLIONS, GAME_SWISSLOTTO
+from custom_components.swiss_lottery.frontend import CARD_URL_BASE, async_serve_card
 from custom_components.swiss_lottery.swisslos import DrawResult, PrizeTier
 
 RESULT = DrawResult(
@@ -78,3 +80,20 @@ async def test_game_added_later_is_loaded_at_once(hass: HomeAssistant, enable_cu
 
     assert hass.states.get("sensor.swiss_lottery_eurodreams_numbers").state.startswith("4, 11")
     assert hass.states.get("sensor.swiss_lottery_swisslotto_numbers").state.startswith("4, 11")
+
+
+async def test_card_is_checked_for_a_new_version_on_every_load(hass: HomeAssistant, hass_client_no_auth) -> None:
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=GAME_SWISSLOTTO, data={CONF_GAME: GAME_SWISSLOTTO})
+    await async_serve_card(hass, entry)
+    # a second entry does not register the files again
+    await async_serve_card(hass, entry)
+    client = await hass_client_no_auth()
+
+    assert CARD_URL_BASE == "/swiss_lottery_files/swiss-lottery-card.js"
+    card = await client.get(CARD_URL_BASE)
+    assert card.status == 200
+    assert card.headers["Cache-Control"] == "no-cache"
+    assert "swiss-lottery-card" in await card.text()
+    # nothing but the card file is reachable below the URL
+    assert (await client.get("/swiss_lottery_files/other.js")).status == 404

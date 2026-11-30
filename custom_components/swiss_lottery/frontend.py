@@ -1,7 +1,9 @@
 """Serving of the bundled Lovelace card (swiss-lottery-card.js).
 
-Registers a static path so the card file bundled in this integration's
-frontend/ directory is reachable under /swiss_lottery_files/. Adding it as a
+Makes the card file bundled in this integration's frontend/ directory
+reachable under /swiss_lottery_files/. It is served with
+"Cache-Control: no-cache", so the browser asks on every page load whether the
+file has changed and a new version arrives on its own. Adding it as a
 Lovelace resource is left to the user: writing into another component's
 storage is not an integration's job, and the resource list belongs to the
 dashboard configuration the user controls. The README documents the one-time
@@ -12,16 +14,17 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .static_files import async_serve_files
 
 _LOGGER = logging.getLogger(__name__)
 
 CARD_FILENAME = "swiss-lottery-card.js"
-CARD_URL_BASE = f"/{DOMAIN}_files/{CARD_FILENAME}"
+FILES_URL_BASE = f"/{DOMAIN}_files"
+CARD_URL_BASE = f"{FILES_URL_BASE}/{CARD_FILENAME}"
 _REGISTERED_FLAG = f"{DOMAIN}_card_served"
 
 
@@ -36,12 +39,10 @@ async def async_serve_card(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if hass.data.get(_REGISTERED_FLAG):
         return
     hass.data[_REGISTERED_FLAG] = True
-    card_path = Path(__file__).parent / "frontend" / CARD_FILENAME
+    directory = Path(__file__).parent / "frontend"
     registered = False
     try:
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(CARD_URL_BASE, str(card_path), cache_headers=False)]
-        )
+        await async_serve_files(hass, FILES_URL_BASE, directory, files=[CARD_FILENAME])
         registered = True
     finally:
         if not registered:
