@@ -3,7 +3,7 @@
 # Swiss Lottery (Swisslos)
 
 [![marketplace_badge](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://hacs.xyz/docs/marketplace/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/prusuino/ha_swiss_lottery/blob/main/LICENSE)
 [![Release](https://img.shields.io/github/v/release/prusuino/ha_swiss_lottery)](https://github.com/prusuino/ha_swiss_lottery/releases)
 [![Validate](https://github.com/prusuino/ha_swiss_lottery/actions/workflows/validate.yml/badge.svg)](https://github.com/prusuino/ha_swiss_lottery/actions/workflows/validate.yml)
 [![Tests](https://github.com/prusuino/ha_swiss_lottery/actions/workflows/tests.yml/badge.svg)](https://github.com/prusuino/ha_swiss_lottery/actions/workflows/tests.yml)
@@ -125,7 +125,7 @@ The integration ships a **dashboard strategy**: a recipe Home Assistant renders 
 
 The integration deliberately does not create or modify any dashboard on your behalf — your dashboards stay entirely under your own control.
 
-The strategy comes with the card: the resource registered [above](#dashboard-card) is all it needs, there is no second file.
+The strategy comes with the card: the resource registered [above](https://github.com/prusuino/ha_swiss_lottery#dashboard-card) is all it needs, there is no second file.
 
 ### Using the strategy
 
@@ -260,7 +260,7 @@ This integration is provided **as-is, without any warranty**. The numbers and qu
 
 ## License
 
-Source code: MIT – see [LICENSE](LICENSE).
+Source code: MIT – see [LICENSE](https://github.com/prusuino/ha_swiss_lottery/blob/main/LICENSE).
 
 ## Related integrations
 
