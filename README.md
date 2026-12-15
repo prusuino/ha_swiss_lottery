@@ -18,14 +18,19 @@ Did my numbers come up on Wednesday? How big is Saturday's jackpot? Did ticket 2
 
 ## Highlights
 
-- **Three games**: Swiss Lotto, EuroMillions and EuroDreams – drawn numbers, bonus numbers, the extra games (Joker, Super-Star, Replay, 2nd Chance), the jackpot and the closing time of the next draw.
-- **Your tickets, checked for you**: every ticket is compared with every draw – matched numbers, prize rank and prize per ticket, and a binary sensor that switches on when one wins.
-- **Tickets stay at home**: they are stored with the config entry and compared locally; the hourly requests carry nothing about you.
-- **A card with the balls**: the bundled card shows the drawn numbers and highlights your hits, with a visual editor – plus a dashboard strategy.
-- **Built for the automation editor**: triggers (a ticket has won, a draw was published, jackpot crossed a threshold), conditions (a ticket has won / no ticket has won) and a blueprint that tells you about a win – no templates needed.
-- **One request per hour and game**: only the games you added are asked for.
-- **Unavailable rather than wrong**: should Swisslos change its page, the entities go unavailable and a repair notice appears.
-- **Set up in a minute**: pick the game and type your tickets, one per line; German, English, French and Italian; diagnostics download.
+- **Your tickets, checked for you**: matched numbers, prize rank and prize per ticket, and a binary sensor that switches on at a win
+- **Three games**: Swiss Lotto, EuroMillions and EuroDreams with the drawn numbers, the extra games, the jackpot and the next draw
+- **Tickets stay at home**: stored with the config entry and compared locally
+- **A card with the balls**: the drawn numbers with your hits highlighted, a visual editor and a dashboard strategy
+- **Built for the automation editor**: triggers, conditions and a blueprint that tells you about a win, no templates needed
+- **One request per hour and game**: only the games you added are asked for
+- **Unavailable rather than wrong**: if the results page changes, the entities go unavailable and a repair notice appears
+
+![The Swiss Lottery card for the three games: drawn balls with the lucky number, stars and dream number in colour, Joker, Replay and 2nd Chance, jackpot and next draw, two tickets each with the matched numbers highlighted and the prize of a winning ticket, and the prize table of the Swiss Lotto draw](docs/card-example.png)
+
+[![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=prusuino&repository=ha_swiss_lottery&category=integration)
+
+Setup takes a minute: pick the game and type your tickets, one per line. Names are in German, English, French and Italian, and a diagnostics download is included.
 
 ## Background
 
@@ -54,49 +59,84 @@ These are the ids suggested when the entities are first created; rename them in 
 
 The results are refreshed once an hour. Draws take place in the evening – Swiss Lotto on Wednesday and Saturday, EuroMillions on Tuesday and Friday, EuroDreams on Monday and Thursday – and Swisslos publishes them within the hour, so a ticket is checked at the latest about two hours after the draw.
 
-## Installation
+## Automations
 
-### Home Assistant Marketplace (recommended)
+### Blueprint: notify on a winning ticket
 
-1. Open **Settings → Marketplace** (Home Assistant 2026.11 or newer; on older versions open **HACS**), search for **"Swiss Lottery"** and download it — or use the button, which opens the integration directly in your Marketplace:
+The repository ships a blueprint that sends a notification to your phone when one of your tickets wins: the game, the draw date and, for every winning ticket, its number, prize rank and prize. Import it once, then create an automation from it and pick the win sensors of your games and your phone:
 
-   [![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=prusuino&repository=ha_swiss_lottery&category=integration)
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fprusuino%2Fha_swiss_lottery%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flottery_win_notification.yaml)
 
-2. Restart Home Assistant.
+An action field takes your own steps, a text-to-speech announcement for instance; the notification text is available there as `{{ message }}`.
 
-The integration is listed in the Marketplace default catalog (formerly the HACS default store), so no custom repository is needed. If your installation does not show it yet, add `https://github.com/prusuino/ha_swiss_lottery` under **⋮ → Custom repositories** with the category *Integration* as a fallback.
+### Triggers and conditions in the automation editor
 
-### Manual
+On Home Assistant 2026.10 or newer the integration adds its own entries to the automation editor:
 
-1. Copy the `custom_components/swiss_lottery` folder into your Home Assistant `config/custom_components/` directory.
-2. Restart Home Assistant.
+| Trigger | Fires when |
+|---|---|
+| **A ticket has won** | the win sensor of a game switches on – the latest draw pays out on at least one of your tickets |
+| **A draw was published** | the draw date of a game changes – Swisslos has published a new draw |
+| **Jackpot crossed a threshold** | the jackpot of the next draw crosses an amount you set in CHF (or the value of a CHF entity) |
 
-## Setup
+**After an outage.** Home Assistant ignores a change that comes out of "unavailable", which is what an entity shows while Swisslos cannot be reached. These triggers compare with the state before the outage instead: what began in the meantime still fires, and what was already there does not fire a second time; a draw that only reappears does not count as a new one.
 
-1. Go to **Settings → Devices & Services → Add Integration** and search for **"Swiss Lottery"**.
-2. Pick the game and, if you like, enter your tickets – one per line, the main numbers followed by `+` and the bonus number(s):
+On 2026.11 or newer there are also two conditions, **A ticket has won** and **No ticket has won**. Each entry targets the integration's own entities (pick an entity, the game's device or an area); the usual *for* duration and behaviour options apply.
 
-   | Game | Ticket format | Example |
-   |---|---|---|
-   | Swiss Lotto | 6 numbers (1–42) + lucky number (1–6) | `4 11 19 27 33 41 + 5` |
-   | EuroMillions | 5 numbers (1–50) + 2 stars (1–12) | `3 17 24 38 46 + 2 9` |
-   | EuroDreams | 6 numbers (1–40) + dream number (1–5) | `4 8 15 16 23 38 + 1` |
+```yaml
+triggers:
+  - trigger: swiss_lottery.jackpot_crossed_threshold
+    target:
+      entity_id: sensor.swiss_lottery_swisslotto_jackpot
+    options:
+      threshold:
+        type: above
+        value:
+          number: 20000000
+```
 
-   Commas or dashes work as well, and without a `+` the last number(s) count as the bonus – `4,11,19,27,33,41,5` is the same Swiss Lotto ticket. Up to ten tickets per game.
-3. Add the integration again for the other games. Tickets can be changed at any time under **Configure** on the integration's entry.
+### Building it yourself
 
-Replay, Joker and Super-Star are not checked automatically – their numbers are shown, and whether your Joker matches is a glance at the Joker sensor.
+```yaml
+automation:
+  - alias: Lottery win
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.swiss_lottery_swisslotto_win
+        to: "on"
+    actions:
+      - action: notify.mobile_app_phone
+        data:
+          title: Swiss Lotto
+          message: >-
+            {% set w = state_attr('binary_sensor.swiss_lottery_swisslotto_win', 'winning_tickets') %}
+            Ticket {{ w[0].ticket }} won: rank {{ w[0].rank }}, CHF {{ w[0].prize }}
+```
 
-## Removal
+### More examples
 
-1. **Settings → Devices & services → Swiss Lottery**, open the entry's menu (⋮) and choose **Delete**; repeat for every game. The entities, their history and the device go with the entry. Your tickets are stored only in the entry and vanish with it.
-2. Remove the integration itself in the **Marketplace** (or HACS), then restart Home Assistant. With a manual installation, delete `custom_components/swiss_lottery` instead.
+**Remind me two hours before the next draw closes** (time trigger with an offset):
+
+```yaml
+triggers:
+  - trigger: time
+    at:
+      entity_id: sensor.swiss_lottery_swisslotto_next_draw
+      offset: "-02:00:00"
+```
+
+**Do something when a new draw is published** (the integration's own trigger, on the draw date of a game):
+
+```yaml
+triggers:
+  - trigger: swiss_lottery.draw_published
+    target:
+      entity_id: sensor.swiss_lottery_swisslotto_draw_date
+```
 
 ## Dashboard card
 
 The integration ships a Lovelace card, **Swiss Lottery** (`custom:swiss-lottery-card`), with a visual editor: the drawn balls (bonus numbers in colour), the extra games, the jackpot and the next draw, and your tickets with the matched numbers highlighted and the prize rank next to a winning ticket. Optionally the full prize table of the draw.
-
-![The Swiss Lottery card for the three games: drawn balls with the lucky number, stars and dream number in colour, Joker, Replay and 2nd Chance, jackpot and next draw, two tickets each with the matched numbers highlighted and the prize of a winning ticket, and the prize table of the Swiss Lotto draw](docs/card-example.png)
 
 The card file is served by the integration, but registering it as a Lovelace resource is left to you – the resource list is part of your dashboard configuration. It is a one-time step:
 
@@ -183,59 +223,56 @@ That view is regenerated like the full dashboard is, so new config entries still
 
 > **Take control** (⋮ menu) turns a strategy dashboard into a static one you can edit card by card — but it is one-way: the dashboard stops following your config entries from then on. Prefer the two approaches above.
 
-## Automations
+## Installation
 
-### Blueprint: notify on a winning ticket
+### Home Assistant Marketplace (recommended)
 
-The repository ships a blueprint that sends a notification to your phone when one of your tickets wins: the game, the draw date and, for every winning ticket, its number, prize rank and prize. Import it once, then create an automation from it and pick the win sensors of your games and your phone:
+1. Open **Settings → Marketplace** (Home Assistant 2026.11 or newer; on older versions open **HACS**), search for **"Swiss Lottery"** and download it — or use the button, which opens the integration directly in your Marketplace:
 
-[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fprusuino%2Fha_swiss_lottery%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flottery_win_notification.yaml)
+   [![Open in Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=prusuino&repository=ha_swiss_lottery&category=integration)
 
-An action field takes your own steps, a text-to-speech announcement for instance; the notification text is available there as `{{ message }}`.
+2. Restart Home Assistant.
 
-### Triggers and conditions in the automation editor
+The integration is listed in the Marketplace default catalog (formerly the HACS default store), so no custom repository is needed. If your installation does not show it yet, add `https://github.com/prusuino/ha_swiss_lottery` under **⋮ → Custom repositories** with the category *Integration* as a fallback.
 
-On Home Assistant 2026.10 or newer the integration adds its own entries to the automation editor:
+### Manual
 
-| Trigger | Fires when |
-|---|---|
-| **A ticket has won** | the win sensor of a game switches on – the latest draw pays out on at least one of your tickets |
-| **A draw was published** | the draw date of a game changes – Swisslos has published a new draw |
-| **Jackpot crossed a threshold** | the jackpot of the next draw crosses an amount you set in CHF (or the value of a CHF entity) |
+1. Copy the `custom_components/swiss_lottery` folder into your Home Assistant `config/custom_components/` directory.
+2. Restart Home Assistant.
 
-**After an outage.** Home Assistant ignores a change that comes out of "unavailable", which is what an entity shows while Swisslos cannot be reached. These triggers compare with the state before the outage instead: what began in the meantime still fires, and what was already there does not fire a second time; a draw that only reappears does not count as a new one.
+## Setup
 
-On 2026.11 or newer there are also two conditions, **A ticket has won** and **No ticket has won**. Each entry targets the integration's own entities (pick an entity, the game's device or an area); the usual *for* duration and behaviour options apply.
+1. Go to **Settings → Devices & Services → Add Integration** and search for **"Swiss Lottery"**.
+2. Pick the game and, if you like, enter your tickets – one per line, the main numbers followed by `+` and the bonus number(s):
 
-```yaml
-triggers:
-  - trigger: swiss_lottery.jackpot_crossed_threshold
-    target:
-      entity_id: sensor.swiss_lottery_swisslotto_jackpot
-    options:
-      threshold:
-        type: above
-        value:
-          number: 20000000
-```
+   | Game | Ticket format | Example |
+   |---|---|---|
+   | Swiss Lotto | 6 numbers (1–42) + lucky number (1–6) | `4 11 19 27 33 41 + 5` |
+   | EuroMillions | 5 numbers (1–50) + 2 stars (1–12) | `3 17 24 38 46 + 2 9` |
+   | EuroDreams | 6 numbers (1–40) + dream number (1–5) | `4 8 15 16 23 38 + 1` |
 
-### Building it yourself
+   Commas or dashes work as well, and without a `+` the last number(s) count as the bonus – `4,11,19,27,33,41,5` is the same Swiss Lotto ticket. Up to ten tickets per game.
+3. Add the integration again for the other games. Tickets can be changed at any time under **Configure** on the integration's entry.
 
-```yaml
-automation:
-  - alias: Lottery win
-    triggers:
-      - trigger: state
-        entity_id: binary_sensor.swiss_lottery_swisslotto_win
-        to: "on"
-    actions:
-      - action: notify.mobile_app_phone
-        data:
-          title: Swiss Lotto
-          message: >-
-            {% set w = state_attr('binary_sensor.swiss_lottery_swisslotto_win', 'winning_tickets') %}
-            Ticket {{ w[0].ticket }} won: rank {{ w[0].rank }}, CHF {{ w[0].prize }}
-```
+Replay, Joker and Super-Star are not checked automatically – their numbers are shown, and whether your Joker matches is a glance at the Joker sensor.
+
+## Removal
+
+1. **Settings → Devices & services → Swiss Lottery**, open the entry's menu (⋮) and choose **Delete**; repeat for every game. The entities, their history and the device go with the entry. Your tickets are stored only in the entry and vanish with it.
+2. Remove the integration itself in the **Marketplace** (or HACS), then restart Home Assistant. With a manual installation, delete `custom_components/swiss_lottery` instead.
+
+## Troubleshooting
+
+- **The card does not appear in the card picker.** The card file has to be registered once as a dashboard resource; then reload the page. The *Resources* entry is only shown when **Advanced mode** is enabled in your user profile (see [Dashboard card](https://github.com/prusuino/ha_swiss_lottery#dashboard-card)). The dashboard strategy needs the same resource.
+- **All entities of a game are "unavailable".** swisslos.ch is unreachable or has changed its results page. The entities recover with the next successful refresh; after three failed refreshes in a row a notice under **Settings → Repairs** tells which of the two it is (see [Notes](https://github.com/prusuino/ha_swiss_lottery#notes)).
+- **The setup says the results page does not have the expected structure.** Swisslos has changed its page and the integration needs an update.
+- **The setup refuses a ticket.** The line has the wrong number of picks for the game, the same number twice or a number outside the allowed range; a game takes up to ten tickets. The formats are in [Setup](https://github.com/prusuino/ha_swiss_lottery#setup).
+- **Tonight's draw is not there yet.** The results are refreshed once an hour and Swisslos publishes a draw within the hour, so a ticket is checked at the latest about two hours after the draw.
+- **My Joker matched, but the win sensor stays off.** Replay, Joker and Super-Star are not checked automatically; their numbers are shown for you to compare.
+- **EuroDreams shows no jackpot.** EuroDreams has no jackpot: its top prize is an annuity (see [Notes](https://github.com/prusuino/ha_swiss_lottery#notes)).
+- **The prize is not the one Swisslos pays.** A ticket's prize is the published quota of its rank for that draw, and Swisslos may correct quotas after publication. The official result is the one Swisslos publishes.
+- **The triggers or conditions are not in the automation editor.** The triggers need Home Assistant 2026.10 or newer, the two conditions 2026.11 (see [Triggers and conditions](https://github.com/prusuino/ha_swiss_lottery#triggers-and-conditions-in-the-automation-editor)).
+- **Something else.** Look through the entry's **Download diagnostics** file (see [Notes](https://github.com/prusuino/ha_swiss_lottery#notes)) and attach it to an [issue](https://github.com/prusuino/ha_swiss_lottery/issues).
 
 ## Quality scale
 
