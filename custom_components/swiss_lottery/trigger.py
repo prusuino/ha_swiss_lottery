@@ -93,15 +93,42 @@ else:
                 return self._fire_without_history
             return before not in self._to_states
 
+    def _draw(state: State) -> str | None:
+        """The draw a win entity speaks of."""
+        return state.attributes.get("draw_date")
+
     class _TicketWon(_AcrossGaps, make_entity_target_state_trigger(WIN_DOMAIN_SPECS, STATE_ON)):
         """The win entity switches to on: at least one ticket won the latest draw.
 
-        After a gap it fires unless the entity was already on before it."""
+        When the next draw wins as well the entity stays on and only its draw
+        date changes, which is a new win. After a gap it fires unless the
+        entity was already on for the same draw before it."""
 
         _fire_without_history = True
 
+        def __init__(self, hass: HomeAssistant, config) -> None:
+            super().__init__(hass, config)
+            self._last_draw: dict[str, str | None] = {}
+            self._previous_draw: dict[str, str | None] = {}
+
         def entity_filter(self, entities: set[str]) -> set[str]:
-            return _own_entities(self._hass, super().entity_filter(entities))
+            kept = _own_entities(self._hass, super().entity_filter(entities))
+            for entity_id in kept:
+                state = self._hass.states.get(entity_id)
+                if entity_id not in self._last_draw and state is not None and state.state not in _GAP:
+                    self._last_draw[entity_id] = _draw(state)
+            return kept
+
+        def is_valid_state(self, state: State, report_not_triggered) -> bool:
+            self._previous_draw[state.entity_id] = self._last_draw.get(state.entity_id)
+            self._last_draw[state.entity_id] = _draw(state)
+            return super().is_valid_state(state, report_not_triggered)
+
+        def is_valid_transition(self, from_state: State, to_state: State) -> bool:
+            if super().is_valid_transition(from_state, to_state):
+                return True
+            before = self._previous_draw.get(to_state.entity_id) if from_state.state in _GAP else _draw(from_state)
+            return before is not None and before != _draw(to_state)
 
     class _DrawPublished(EntityTriggerBase):
         """The draw-date entity changes: Swisslos published a new draw.

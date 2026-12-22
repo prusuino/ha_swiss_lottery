@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.8 — 2026-12-22
+
+- **Fixed: a win in the draw right after a winning one was not announced**, neither by the trigger *A ticket has won* nor by the blueprint.
+- **Fixed in the blueprint: the same win was announced again after every outage of swisslos.ch.** Import the blueprint again; it now needs Home Assistant 2026.10 or newer.
+- **Fixed: the diagnostics download contained the numbers of your tickets.** If you attached such a file to a public issue, you may want to remove it.
+
 ## 0.5.7 — 2026-12-15
 
 - **README rewritten.** Short highlights at the top, the features as chapters of their own before the installation, then automations and troubleshooting. All links are full links, so they also work where the README is shown outside GitHub.

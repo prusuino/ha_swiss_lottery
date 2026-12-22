@@ -67,7 +67,7 @@ The repository ships a blueprint that sends a notification to your phone when on
 
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fprusuino%2Fha_swiss_lottery%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flottery_win_notification.yaml)
 
-An action field takes your own steps, a text-to-speech announcement for instance; the notification text is available there as `{{ message }}`.
+The blueprint needs Home Assistant 2026.10 or newer. An action field takes your own steps, a text-to-speech announcement for instance; the notification text is available there as `{{ message }}`.
 
 ### Triggers and conditions in the automation editor
 
@@ -75,7 +75,7 @@ On Home Assistant 2026.10 or newer the integration adds its own entries to the a
 
 | Trigger | Fires when |
 |---|---|
-| **A ticket has won** | the win sensor of a game switches on – the latest draw pays out on at least one of your tickets |
+| **A ticket has won** | the latest draw of a game pays out on at least one of your tickets – also when the draw before it did |
 | **A draw was published** | the draw date of a game changes – Swisslos has published a new draw |
 | **Jackpot crossed a threshold** | the jackpot of the next draw crosses an amount you set in CHF (or the value of a CHF entity) |
 
@@ -101,9 +101,9 @@ triggers:
 automation:
   - alias: Lottery win
     triggers:
-      - trigger: state
-        entity_id: binary_sensor.swiss_lottery_swisslotto_win
-        to: "on"
+      - trigger: swiss_lottery.ticket_won
+        target:
+          entity_id: binary_sensor.swiss_lottery_swisslotto_win
     actions:
       - action: notify.mobile_app_phone
         data:
@@ -112,6 +112,8 @@ automation:
             {% set w = state_attr('binary_sensor.swiss_lottery_swisslotto_win', 'winning_tickets') %}
             Ticket {{ w[0].ticket }} won: rank {{ w[0].rank }}, CHF {{ w[0].prize }}
 ```
+
+Before Home Assistant 2026.10 use a state trigger on the win sensor (`to: "on"`). It misses a win in the draw right after a winning one, because the sensor then stays on.
 
 ### More examples
 
@@ -285,7 +287,7 @@ The integration declares **Bronze** on the [Home Assistant integration quality s
 - A ticket's prize is the published quota of its rank for that draw. Swisslos may correct quotas after publication; the official result is the one Swisslos publishes.
 - If swisslos.ch is unreachable or changes its page layout, the entities become `unavailable` rather than showing stale numbers, and recover with the next successful refresh.
 - This integration is unofficial and not affiliated with, endorsed by, or supported by Swisslos. It only reads the results Swisslos publishes on its website.
-- **Download diagnostics** (entry menu under **Settings → Devices & services**) gives the entry's configuration, what the integration last fetched and the current state of its entities, with coordinates, credentials and the entry's title and unique id redacted. Entity ids and names stay readable and can contain a place or stop name, so look through the file before attaching it to a public issue.
+- **Download diagnostics** (entry menu under **Settings → Devices & services**) gives the entry's configuration, what the integration last fetched and the current state of its entities, with your ticket numbers, coordinates, credentials and the entry's title and unique id redacted. Entity ids and names stay readable and can contain a place or stop name, so look through the file before attaching it to a public issue.
 
 ## Data source & license
 

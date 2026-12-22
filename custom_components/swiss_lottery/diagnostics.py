@@ -3,8 +3,8 @@ Download diagnostics): what the entry is configured with, what the
 coordinators last fetched and the current state of the entry's entities, so
 an issue report can carry the facts instead of a description of them.
 
-Coordinates, credentials and the entry's title, unique id and name are
-redacted; of the last error only the type is kept, its text can repeat a
+Coordinates, credentials, the numbers of the user's tickets and the entry's
+title, unique id and name are redacted; of the last error only the type is kept, its text can repeat a
 request URL. Entity ids and names stay readable and can contain a place name.
 Long lists and texts are cut, the counts are kept.
 """
@@ -21,6 +21,8 @@ from homeassistant.helpers import entity_registry as er
 
 REDACTED = "**REDACTED**"
 TO_REDACT = {"address", "lat", "latitude", "lon", "longitude", "matched", "matched_bonus", "tickets"}
+# On a ticket sensor these are the user's picks, elsewhere the public draw.
+TICKET_PICKS = {"numbers", "bonus"}
 MAX_ITEMS = 25
 MAX_TEXT = 300
 
@@ -86,6 +88,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
     entities = []
     for reg in er.async_entries_for_config_entry(registry, entry.entry_id):
         state = hass.states.get(reg.entity_id)
+        attributes = dict(state.attributes) if state else None
+        if attributes and "_ticket_" in reg.unique_id:
+            attributes.update({k: REDACTED for k in TICKET_PICKS & attributes.keys()})
         entities.append(
             {
                 "entity_id": reg.entity_id,
@@ -93,7 +98,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 "disabled_by": reg.disabled_by,
                 "hidden_by": reg.hidden_by,
                 "state": state.state if state else None,
-                "attributes": _compact(dict(state.attributes)) if state else None,
+                "attributes": _compact(attributes),
             }
         )
     return {

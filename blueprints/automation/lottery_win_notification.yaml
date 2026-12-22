@@ -5,7 +5,8 @@ blueprint:
     latest draw: the game, the draw date and, for every winning ticket, its
     number, prize rank and prize. Works for Swiss Lotto, EuroMillions and
     EuroDreams alike – create one automation per game, or one with the win
-    sensors of all three.
+    sensors of all three. Wins in two draws in a row are both announced, and
+    a win is not announced again after swisslos.ch could not be reached.
 
 
     Add your own steps in the action field, for example a text-to-speech
@@ -14,7 +15,8 @@ blueprint:
   source_url: https://github.com/prusuino/ha_swiss_lottery/blob/main/blueprints/automation/lottery_win_notification.yaml
   author: prusuino
   homeassistant:
-    min_version: 2025.4.0
+    # The trigger platform the trigger below belongs to arrived with it.
+    min_version: 2026.10.0
   input:
     win_sensors:
       name: Win sensors
@@ -43,9 +45,11 @@ mode: queued
 max_exceeded: silent
 
 triggers:
-  - trigger: state
-    entity_id: !input win_sensors
-    to: "on"
+  # Not a state trigger: after two wins in a row the sensor stays on, and
+  # after an outage it turns on once more for the same win.
+  - trigger: swiss_lottery.ticket_won
+    target:
+      entity_id: !input win_sensors
 
 variables:
   notify_device: !input notify_device

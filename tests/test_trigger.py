@@ -15,6 +15,11 @@ def _entity(hass: HomeAssistant, domain: str, name: str, device_class: str | Non
     return er.async_get(hass).async_get_or_create(domain, platform, f"entry_{name}", suggested_object_id=name, original_device_class=device_class).entity_id
 
 
+async def _win(hass: HomeAssistant, entity_id: str, state: str, draw: str | None = None) -> None:
+    hass.states.async_set(entity_id, state, {"draw_date": draw} if draw else {})
+    await hass.async_block_till_done()
+
+
 async def _play(hass: HomeAssistant, entity_id: str, *states: str) -> None:
     for state in states:
         hass.states.async_set(entity_id, state, {"device_class": "date"} if entity_id.startswith("sensor.") else {})
@@ -68,4 +73,20 @@ async def test_ticket_won(hass: HomeAssistant, enable_custom_integrations) -> No
     await _play(hass, win, "unavailable", "on")  # still the same win
     assert len(calls) == 1
     await _play(hass, win, "off", "on")
+    assert len(calls) == 2
+
+
+async def test_ticket_won_in_two_draws_in_a_row(hass: HomeAssistant, enable_custom_integrations) -> None:
+    win = _entity(hass, "binary_sensor", "win")
+    await _win(hass, win, "on", "2026-11-18")
+    calls = await _automation(hass, "ticket_won", win)
+    await _win(hass, win, "unavailable")
+    await _win(hass, win, "on", "2026-11-18")  # known from before the outage
+    assert len(calls) == 0
+    await _win(hass, win, "on", "2026-11-21")  # the sensor just stays on
+    assert len(calls) == 1
+    await _win(hass, win, "unavailable")
+    await _win(hass, win, "on", "2026-11-25")  # the next win came in during an outage
+    assert len(calls) == 2
+    await _win(hass, win, "off", "2026-11-28")
     assert len(calls) == 2
