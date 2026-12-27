@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **One game that cannot be read no longer takes the others away.** If swisslos.ch answers for EuroMillions but not for Swiss Lotto, only the Swiss Lotto entities are unavailable. The log says which game it is, once when it fails and once when it is back.
+- **Fixed: the repair notice could appear within seconds** when swisslos.ch could not be reached while Home Assistant started, because every repeated setup counted as a failed refresh. It now appears when the failure has lasted for three refreshes, about two hours.
+
 ## 0.6.0 — 2026-12-27
 
 - **Quality scale: Platinum** (Bronze before). Entity names, icons and error messages now come from the translation files in German, English, French and Italian, the tests cover more than 95 % of the code, and the whole code is typed and checked by mypy in strict mode on every push. Entity ids, attributes and settings stay as they are.

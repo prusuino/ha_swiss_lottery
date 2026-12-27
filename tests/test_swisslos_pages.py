@@ -22,6 +22,7 @@ from custom_components.swiss_lottery.const import (
 )
 from custom_components.swiss_lottery.swisslos import (
     SwisslosCommunicationError,
+    SwisslosOfflineError,
     SwisslosParseError,
     async_fetch_results,
     next_draw_datetime,
@@ -188,15 +189,16 @@ async def test_fetch_reads_one_page_per_requested_game(hass: HomeAssistant, aioc
 async def test_fetch_reports_a_page_that_cannot_be_loaded(hass: HomeAssistant, aioclient_mock) -> None:
     session = async_get_clientsession(hass)
     aioclient_mock.get(url(GAME_SWISSLOTTO), status=503)
-    with pytest.raises(SwisslosCommunicationError, match="HTTP 503"):
+    with pytest.raises(SwisslosCommunicationError, match="HTTP 503") as answered:
         await async_fetch_results(session, (GAME_SWISSLOTTO,))
+    assert not isinstance(answered.value, SwisslosOfflineError)
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(url(GAME_SWISSLOTTO), exc=TimeoutError())
-    with pytest.raises(SwisslosCommunicationError, match="timeout"):
+    with pytest.raises(SwisslosOfflineError, match="timeout"):
         await async_fetch_results(session, (GAME_SWISSLOTTO,))
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(url(GAME_SWISSLOTTO), exc=ClientConnectionError("refused"))
-    with pytest.raises(SwisslosCommunicationError, match="ClientConnectionError"):
+    with pytest.raises(SwisslosOfflineError, match="ClientConnectionError"):
         await async_fetch_results(session, (GAME_SWISSLOTTO,))

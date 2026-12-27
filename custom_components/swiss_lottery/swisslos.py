@@ -44,6 +44,11 @@ class SwisslosCommunicationError(SwisslosError):
     """The page could not be fetched."""
 
 
+class SwisslosOfflineError(SwisslosCommunicationError):
+    """No answer at all, neither a page nor an error status: the other pages of
+    the same server would not be read either."""
+
+
 class SwisslosParseError(SwisslosError):
     """The page did not have the expected structure."""
 
@@ -461,9 +466,9 @@ async def _async_fetch_page(session: aiohttp.ClientSession, game: str) -> str:
                 raise SwisslosCommunicationError(f"HTTP {resp.status}")
             return await resp.text()
     except TimeoutError as err:
-        raise SwisslosCommunicationError("timeout") from err
+        raise SwisslosOfflineError("timeout") from err
     except aiohttp.ClientError as err:
-        raise SwisslosCommunicationError(type(err).__name__) from err
+        raise SwisslosOfflineError(type(err).__name__) from err
 
 
 async def async_fetch_results(

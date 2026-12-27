@@ -70,13 +70,14 @@ async def test_game_added_later_is_loaded_at_once(hass: HomeAssistant, enable_cu
         add(GAME_EUROMILLIONS)
         assert await hass.config_entries.async_setup(first.entry_id)
         await hass.async_block_till_done()
-        assert [call.args[1] for call in mock.call_args_list] == [(GAME_SWISSLOTTO, GAME_EUROMILLIONS)]
+        assert [call.args[1] for call in mock.call_args_list] == [(GAME_SWISSLOTTO,), (GAME_EUROMILLIONS,)]
 
-        # A game added while the coordinator is running does not wait an hour.
+        # A game added while the coordinator is running does not wait an hour,
+        # and the others are not asked for again.
         later = add(GAME_EURODREAMS)
         assert await hass.config_entries.async_setup(later.entry_id)
         await hass.async_block_till_done()
-        assert mock.call_count == 2
+        assert [call.args[1] for call in mock.call_args_list][2:] == [(GAME_EURODREAMS,)]
 
     assert hass.states.get("sensor.swiss_lottery_eurodreams_numbers").state.startswith("4, 11")
     assert hass.states.get("sensor.swiss_lottery_swisslotto_numbers").state.startswith("4, 11")

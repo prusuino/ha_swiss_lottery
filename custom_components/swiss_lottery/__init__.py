@@ -20,7 +20,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SwissLotteryConfigEntry)
     game: str = entry.data[CONF_GAME]
     # A game added later is not part of what the coordinator has loaded so far.
     if not await coordinator.async_ensure_game(game):
-        err = coordinator.last_exception
+        err = coordinator.failure(game)
         if isinstance(err, HomeAssistantError) and err.translation_key:
             raise ConfigEntryNotReady(
                 str(err),

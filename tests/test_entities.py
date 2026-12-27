@@ -16,7 +16,12 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.swiss_lottery import condition
 from custom_components.swiss_lottery.const import CONF_GAME, CONF_TICKETS, DOMAIN, GAME_EUROMILLIONS, GAME_SWISSLOTTO
-from custom_components.swiss_lottery.swisslos import SwisslosCommunicationError, SwisslosParseError, parse_result
+from custom_components.swiss_lottery.swisslos import (
+    SwisslosCommunicationError,
+    SwisslosOfflineError,
+    SwisslosParseError,
+    parse_result,
+)
 
 from .test_init import RESULT
 from .test_swisslos_pages import page
@@ -125,13 +130,15 @@ async def test_an_unusable_ticket_is_left_out_and_not_logged(hass: HomeAssistant
         (SwisslosParseError("no numbers for swisslotto"), "page_changed_shared", "page_changed"),
     ],
 )
-async def test_an_outage_and_its_end(hass: HomeAssistant, enable_custom_integrations, caplog, error, issue: str, key: str) -> None:
+async def test_an_outage_and_its_end(hass: HomeAssistant, enable_custom_integrations, caplog, freezer, error, issue: str, key: str) -> None:
     entry = _entry(hass, [WINNER])
     await _set_up(hass, entry)
     for _ in range(2):
+        freezer.tick(3600)
         await _refresh(hass, entry, side_effect=error)
     assert hass.states.get(NUMBERS).state == hass.states.get(WIN).state == "unavailable"
     assert _issues(hass) == set()  # two failures are not worth a notice yet
+    freezer.tick(3600)
     await _refresh(hass, entry, side_effect=error)
     assert _issues(hass) == {issue}
     assert caplog.text.count("Error fetching swiss_lottery data") == 1  # logged once
@@ -170,17 +177,72 @@ async def test_setup_is_retried_and_says_why(hass: HomeAssistant, enable_custom_
     assert texts[key]["message"].format(**entry.error_reason_translation_placeholders) == reason
 
 
-async def test_the_notice_goes_with_an_entry_that_never_loaded(hass: HomeAssistant, enable_custom_integrations) -> None:
+async def test_the_notice_goes_with_an_entry_that_never_loaded(hass: HomeAssistant, enable_custom_integrations, freezer) -> None:
     entry = _entry(hass, [])
     with patch(FETCH, side_effect=SwisslosCommunicationError("offline")):
         await hass.config_entries.async_setup(entry.entry_id)
-        for _ in range(2):
+        for _ in range(5):  # the setup is repeated within seconds
+            freezer.tick(10)
             await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert _issues(hass) == set()
+        freezer.tick(7200)
+        await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
     assert _issues(hass) == {"unreachable_shared"}
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert _issues(hass) == set()
+
+
+async def test_one_page_that_cannot_be_read_takes_only_its_own_game(hass: HomeAssistant, enable_custom_integrations, caplog, freezer) -> None:
+    broken: dict[str, Exception] = {}
+
+    async def fetch(_session, games):
+        (game,) = games
+        if game in broken:
+            raise broken[game]
+        return {game: replace(RESULT, game=game)}
+
+    euro = "sensor.swiss_lottery_euromillions_numbers"
+    lotto = _entry(hass, [WINNER])
+    other = _entry(hass, [], GAME_EUROMILLIONS)
+    with patch(FETCH, side_effect=fetch) as asked:
+        assert await hass.config_entries.async_setup(lotto.entry_id)
+        await hass.async_block_till_done()
+
+        broken[GAME_SWISSLOTTO] = SwisslosParseError("no numbers for swisslotto")
+        for _ in range(3):
+            freezer.tick(3600)
+            await lotto.runtime_data.async_refresh()
+            await hass.async_block_till_done()
+        assert hass.states.get(NUMBERS).state == hass.states.get(WIN).state == "unavailable"
+        assert hass.states.get(euro).state.startswith("4, 11")
+        assert _issues(hass) == {"page_changed_shared"}
+        assert caplog.text.count("Swiss Lotto could not be read, the other games go on") == 1
+
+        # Set up again, the entry waits for its page; the other one is not asked for.
+        asked.reset_mock()
+        await hass.config_entries.async_reload(lotto.entry_id)
+        await hass.async_block_till_done()
+        assert lotto.state is ConfigEntryState.SETUP_RETRY
+        assert lotto.error_reason_translation_key == "page_changed"
+        assert [call.args[1] for call in asked.call_args_list] == [(GAME_SWISSLOTTO,)]
+        assert other.state is ConfigEntryState.LOADED and hass.states.get(euro).state.startswith("4, 11")
+
+        broken.clear()
+        await hass.config_entries.async_reload(lotto.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get(NUMBERS).state.startswith("4, 11")
+        assert _issues(hass) == set()
+
+        # No answer at all: the server is not asked a second time.
+        broken[GAME_SWISSLOTTO] = broken[GAME_EUROMILLIONS] = SwisslosOfflineError("timeout")
+        asked.reset_mock()
+        await lotto.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert asked.call_count == 1
+        assert hass.states.get(NUMBERS).state == hass.states.get(euro).state == "unavailable"
 
 
 async def test_removing_one_game_leaves_the_others_running(hass: HomeAssistant, enable_custom_integrations) -> None:
