@@ -83,3 +83,18 @@ async def test_options_flow_replaces_the_tickets(hass: HomeAssistant, enable_cus
     result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_TICKETS: "7 8 9 10 11 12 + 2"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_TICKETS: ["7 8 9 10 11 12 + 2"]}
+
+
+async def test_emptied_tickets_are_removed(hass: HomeAssistant, enable_custom_integrations) -> None:
+    """Home Assistant leaves an emptied optional field out of the answer."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=GAME_SWISSLOTTO, title="Swiss Lotto", data={CONF_GAME: GAME_SWISSLOTTO},
+        options={CONF_TICKETS: ["1 2 3 4 5 6 + 1"]},
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    field = next(iter(result["data_schema"].schema))
+    assert field.description == {"suggested_value": "1 2 3 4 5 6 + 1"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_TICKETS: []}

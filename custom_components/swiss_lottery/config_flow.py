@@ -26,7 +26,9 @@ _LOGGER = logging.getLogger(__name__)
 def _tickets_schema(default: str = "") -> vol.Schema:
     return vol.Schema(
         {
-            vol.Optional(CONF_TICKETS, default=default): TextSelector(
+            # A suggestion, not a default: Home Assistant leaves an emptied field out
+            # of the answer, and a default would bring the old text back.
+            vol.Optional(CONF_TICKETS, description={"suggested_value": default}): TextSelector(
                 TextSelectorConfig(multiline=True)
             ),
         }
@@ -84,7 +86,9 @@ class SwissLotteryConfigFlow(ConfigFlow, domain=DOMAIN):
                         options=list(GAMES), translation_key="game", mode=SelectSelectorMode.LIST
                     )
                 ),
-                vol.Optional(CONF_TICKETS, default=(user_input or {}).get(CONF_TICKETS, "")): TextSelector(
+                vol.Optional(
+                    CONF_TICKETS, description={"suggested_value": (user_input or {}).get(CONF_TICKETS, "")}
+                ): TextSelector(
                     TextSelectorConfig(multiline=True)
                 ),
             }
@@ -106,7 +110,7 @@ class SwissLotteryOptionsFlow(OptionsFlow):
             if not errors:
                 return self.async_create_entry(data={CONF_TICKETS: tickets})
         current = "\n".join(self.config_entry.options.get(CONF_TICKETS, []))
-        default = (user_input or {}).get(CONF_TICKETS, current)
+        default = current if user_input is None else user_input.get(CONF_TICKETS, "")
         return self.async_show_form(
             step_id="init",
             data_schema=_tickets_schema(default),

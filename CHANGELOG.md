@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: the last tickets could not be removed by emptying the field.** Home Assistant leaves an emptied field out of the answer, and the dialog put the old text back.
+
 ## 0.5.8 — 2026-12-22
 
 - **Fixed: a win in the draw right after a winning one was not announced**, neither by the trigger *A ticket has won* nor by the blueprint.
