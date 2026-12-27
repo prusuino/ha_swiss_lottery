@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-27
 
 - **Quality scale: Platinum** (Bronze before). Entity names, icons and error messages now come from the translation files in German, English, French and Italian, the tests cover more than 95 % of the code, and the whole code is typed and checked by mypy in strict mode on every push. Entity ids, attributes and settings stay as they are.
 - **Fixed: the closing time of the next draw was wrong outside the Swiss time zone.** *Next Draw* took the Swiss closing time as local time of your Home Assistant. In Switzerland nothing changes.
