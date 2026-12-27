@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 — 2026-12-27
 
 - **One game that cannot be read no longer takes the others away.** If swisslos.ch answers for EuroMillions but not for Swiss Lotto, only the Swiss Lotto entities are unavailable. The log says which game it is, once when it fails and once when it is back.
 - **Fixed: the repair notice could appear within seconds** when swisslos.ch could not be reached while Home Assistant started, because every repeated setup counted as a failed refresh. It now appears when the failure has lasted for three refreshes, about two hours.
