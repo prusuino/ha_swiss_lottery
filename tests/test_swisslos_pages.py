@@ -10,6 +10,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+from aiohttp import ClientConnectionError
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -193,4 +194,9 @@ async def test_fetch_reports_a_page_that_cannot_be_loaded(hass: HomeAssistant, a
     aioclient_mock.clear_requests()
     aioclient_mock.get(url(GAME_SWISSLOTTO), exc=TimeoutError())
     with pytest.raises(SwisslosCommunicationError, match="timeout"):
+        await async_fetch_results(session, (GAME_SWISSLOTTO,))
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(url(GAME_SWISSLOTTO), exc=ClientConnectionError("refused"))
+    with pytest.raises(SwisslosCommunicationError, match="ClientConnectionError"):
         await async_fetch_results(session, (GAME_SWISSLOTTO,))

@@ -90,3 +90,40 @@ async def test_ticket_won_in_two_draws_in_a_row(hass: HomeAssistant, enable_cust
     assert len(calls) == 2
     await _win(hass, win, "off", "2026-11-28")
     assert len(calls) == 2
+
+
+async def test_ticket_won_with_nothing_known_from_before(hass: HomeAssistant, enable_custom_integrations) -> None:
+    win = _entity(hass, "binary_sensor", "win")
+    await _win(hass, win, "unavailable")
+    calls = await _automation(hass, "ticket_won", win)
+    await _win(hass, win, "on", "2026-11-21")  # better announced twice than never
+    assert len(calls) == 1
+
+
+async def test_jackpot_crossed_threshold(hass: HomeAssistant, enable_custom_integrations) -> None:
+    jackpot = _entity(hass, "sensor", "jackpot", "monetary")
+    foreign = _entity(hass, "sensor", "balance", "monetary", "another_integration")
+
+    async def show(entity_id: str, amount: int) -> None:
+        hass.states.async_set(entity_id, str(amount), {"device_class": "monetary", "unit_of_measurement": "CHF"})
+        await hass.async_block_till_done()
+
+    for entity_id in (jackpot, foreign):
+        await show(entity_id, 1_500_000)
+    calls = async_mock_service(hass, "test", "jackpot")
+    assert await async_setup_component(hass, "automation", {"automation": {
+        "alias": "jackpot",
+        "trigger": {
+            "trigger": "swiss_lottery.jackpot_crossed_threshold", "target": {"entity_id": [jackpot, foreign]},
+            "options": {"threshold": {"type": "above", "value": {"number": 20_000_000}}},
+        },
+        "action": {"action": "test.jackpot"},
+    }})
+    await hass.async_block_till_done()
+    await show(foreign, 30_000_000)  # not ours
+    await show(jackpot, 19_000_000)
+    assert len(calls) == 0
+    await show(jackpot, 21_000_000)
+    assert len(calls) == 1
+    await show(jackpot, 22_000_000)  # was above already
+    assert len(calls) == 1

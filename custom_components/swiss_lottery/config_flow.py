@@ -4,8 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -16,8 +15,14 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
 )
 
+try:  # Home Assistant 2026.10 and newer validate with probatio
+    import probatio as vol
+except ImportError:  # pragma: no cover - older Home Assistant
+    import voluptuous as vol  # type: ignore[no-redef]
+
 from . import swisslos
 from .const import CONF_GAME, CONF_TICKETS, DOMAIN, GAME_NAMES, GAMES, MAX_TICKETS
+from .coordinator import SwissLotteryConfigEntry
 from .tickets import TicketError, parse_tickets
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,7 +56,7 @@ class SwissLotteryConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> SwissLotteryOptionsFlow:
+    def async_get_options_flow(config_entry: SwissLotteryConfigEntry) -> SwissLotteryOptionsFlow:
         return SwissLotteryOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

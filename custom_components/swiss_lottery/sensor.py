@@ -6,13 +6,11 @@ from datetime import date, datetime
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTRIBUTION,
@@ -23,18 +21,20 @@ from .const import (
     GAME_NAMES,
     GAME_SWISSLOTTO,
 )
-from .coordinator import SwisslosCoordinator
+from .coordinator import SwissLotteryConfigEntry, SwisslosCoordinator
 from .device import device_info, entry_game
-from .localization import t
-from .swisslos import DrawResult, PrizeTier, next_draw_datetime
+from .swisslos import SWISS_TZ, DrawResult, PrizeTier, next_draw_datetime
 from .tickets import Ticket, TicketError, evaluate, parse_ticket
 
 _LOGGER = logging.getLogger(__name__)
 
+# The coordinator fetches, the entities only read.
+PARALLEL_UPDATES = 0
+
 BONUS_KIND = {GAME_SWISSLOTTO: "lucky", GAME_EUROMILLIONS: "stars", GAME_EURODREAMS: "dream"}
 
 
-def entry_tickets(entry: ConfigEntry) -> list[Ticket]:
+def entry_tickets(entry: SwissLotteryConfigEntry) -> list[Ticket]:
     game = entry_game(entry)
     tickets: list[Ticket] = []
     for index, line in enumerate(entry.options.get(CONF_TICKETS, []), start=1):
@@ -67,9 +67,9 @@ def ticket_dict(ticket: Ticket, result: DrawResult) -> dict[str, Any]:
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: SwissLotteryConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: SwisslosCoordinator = entry.runtime_data
+    coordinator = entry.runtime_data
     game = entry_game(entry)
     tickets = entry_tickets(entry)
 
@@ -106,17 +106,16 @@ async def async_setup_entry(
 
 
 class _LotterySensor(CoordinatorEntity[SwisslosCoordinator], SensorEntity):
-    """Common wiring: name, unique id, device, attribution, suggested entity id."""
+    """Common wiring: unique id, device, attribution, suggested entity id. The
+    name and the icon come with the translation key."""
 
-    _attr_has_entity_name = False
-    name_key: str
+    _attr_has_entity_name = True
     id_part: str
 
-    def __init__(self, hass: HomeAssistant, coordinator: SwisslosCoordinator, entry: ConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, coordinator: SwisslosCoordinator, entry: SwissLotteryConfigEntry) -> None:
         super().__init__(coordinator)
         self._entry = entry
         self._game = entry_game(entry)
-        self._attr_name = self._name(hass)
         self._attr_unique_id = f"{entry.entry_id}_{self.id_part}"
         self._attr_device_info = device_info(hass, entry)
         self._attr_attribution = ATTRIBUTION
@@ -124,9 +123,6 @@ class _LotterySensor(CoordinatorEntity[SwisslosCoordinator], SensorEntity):
         # entry's unique id, so one entry per game exists and no suffix is
         # needed to keep two entries apart.
         self.entity_id = f"sensor.{DOMAIN}_{self._game}_{self.id_part}"
-
-    def _name(self, hass: HomeAssistant) -> str:
-        return t(self.name_key, hass)
 
     @property
     def result(self) -> DrawResult | None:
@@ -141,11 +137,12 @@ class _LotterySensor(CoordinatorEntity[SwisslosCoordinator], SensorEntity):
 class NumbersSensor(_LotterySensor):
     """The drawn main numbers; its attributes carry the whole draw for the card."""
 
-    name_key = "numbers_sensor_name"
+    _attr_translation_key = "numbers"
     id_part = "numbers"
-    _attr_icon = "mdi:dice-multiple"
 
-    def __init__(self, hass, coordinator, entry, tickets: list[Ticket]) -> None:
+    def __init__(
+        self, hass: HomeAssistant, coordinator: SwisslosCoordinator, entry: SwissLotteryConfigEntry, tickets: list[Ticket]
+    ) -> None:
         super().__init__(hass, coordinator, entry)
         self._tickets = tickets
 
@@ -167,7 +164,7 @@ class NumbersSensor(_LotterySensor):
                 "jackpot": r.extra_game.jackpot_chf,
                 "ranks": [tier_dict(x) for x in r.extra_game.tiers],
             }
-        next_dt = next_draw_datetime(r, dt_util.get_default_time_zone())
+        next_dt = next_draw_datetime(r, SWISS_TZ)
         return {
             "game": r.game,
             "game_name": GAME_NAMES[r.game],
@@ -191,10 +188,10 @@ class BonusSensor(_LotterySensor):
     """Lucky number (Swiss Lotto), stars (EuroMillions) or dream number (EuroDreams)."""
 
     id_part = "bonus"
-    _attr_icon = "mdi:star-circle"
 
-    def _name(self, hass: HomeAssistant) -> str:
-        return t(f"bonus_{self._game}", hass)
+    def __init__(self, hass: HomeAssistant, coordinator: SwisslosCoordinator, entry: SwissLotteryConfigEntry) -> None:
+        super().__init__(hass, coordinator, entry)
+        self._attr_translation_key = f"bonus_{self._game}"
 
     @property
     def native_value(self) -> str | None:
@@ -208,9 +205,11 @@ class BonusSensor(_LotterySensor):
 
 
 class ReplaySensor(_LotterySensor):
-    name_key = "replay_sensor_name"
+    """The Replay number. Off by default: the numbers sensor and the card carry it too."""
+
+    _attr_translation_key = "replay"
+    _attr_entity_registry_enabled_default = False
     id_part = "replay"
-    _attr_icon = "mdi:replay"
 
     @property
     def native_value(self) -> int | None:
@@ -219,9 +218,11 @@ class ReplaySensor(_LotterySensor):
 
 
 class SecondChanceSensor(_LotterySensor):
-    name_key = "second_chance_sensor_name"
+    """The 2nd Chance numbers. Off by default: the numbers sensor and the card carry them too."""
+
+    _attr_translation_key = "second_chance"
+    _attr_entity_registry_enabled_default = False
     id_part = "second_chance"
-    _attr_icon = "mdi:numeric"
 
     @property
     def native_value(self) -> str | None:
@@ -243,10 +244,10 @@ class ExtraGameSensor(_LotterySensor):
     """Joker (Swiss Lotto) or Super-Star (EuroMillions): the drawn code."""
 
     id_part = "extra_game"
-    _attr_icon = "mdi:cards-playing"
 
-    def _name(self, hass: HomeAssistant) -> str:
-        return "Joker" if self._game == GAME_SWISSLOTTO else "Super-Star"
+    def __init__(self, hass: HomeAssistant, coordinator: SwisslosCoordinator, entry: SwissLotteryConfigEntry) -> None:
+        super().__init__(hass, coordinator, entry)
+        self._attr_translation_key = "joker" if self._game == GAME_SWISSLOTTO else "super_star"
 
     @property
     def native_value(self) -> str | None:
@@ -266,7 +267,7 @@ class ExtraGameSensor(_LotterySensor):
 
 
 class DrawDateSensor(_LotterySensor):
-    name_key = "draw_date_sensor_name"
+    _attr_translation_key = "draw_date"
     id_part = "draw_date"
     _attr_device_class = SensorDeviceClass.DATE
 
@@ -279,12 +280,11 @@ class DrawDateSensor(_LotterySensor):
 class JackpotSensor(_LotterySensor):
     """Jackpot of the next draw as published by Swisslos, in CHF."""
 
-    name_key = "jackpot_sensor_name"
+    _attr_translation_key = "jackpot"
     id_part = "jackpot"
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_native_unit_of_measurement = "CHF"
     _attr_suggested_display_precision = 0
-    _attr_icon = "mdi:cash-multiple"
 
     @property
     def native_value(self) -> float | None:
@@ -305,15 +305,14 @@ class JackpotSensor(_LotterySensor):
 class NextDrawSensor(_LotterySensor):
     """Closing time of the next draw (tickets must be in before it)."""
 
-    name_key = "next_draw_sensor_name"
+    _attr_translation_key = "next_draw"
     id_part = "next_draw"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_icon = "mdi:calendar-clock"
 
     @property
     def native_value(self) -> datetime | None:
         r = self.result
-        return next_draw_datetime(r, dt_util.get_default_time_zone()) if r else None
+        return next_draw_datetime(r, SWISS_TZ) if r else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -329,18 +328,21 @@ class NextDrawSensor(_LotterySensor):
 class TicketSensor(_LotterySensor):
     """One of your tickets: state = number of main numbers matched in the latest draw."""
 
-    name_key = "ticket_sensor_name"
-    _attr_icon = "mdi:ticket-confirmation"
+    _attr_translation_key = "ticket"
     _attr_entity_category = None
 
-    def __init__(self, hass, coordinator, entry, index: int, ticket: Ticket) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        coordinator: SwisslosCoordinator,
+        entry: SwissLotteryConfigEntry,
+        index: int,
+        ticket: Ticket,
+    ) -> None:
         self.id_part = f"ticket_{index}"
-        self._index = index
+        self._attr_translation_placeholders = {"n": str(index)}
         self._ticket = ticket
         super().__init__(hass, coordinator, entry)
-
-    def _name(self, hass: HomeAssistant) -> str:
-        return t(self.name_key, hass, n=self._index)
 
     @property
     def native_value(self) -> int | None:

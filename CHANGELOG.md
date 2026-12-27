@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Quality scale: Platinum** (Bronze before). Entity names, icons and error messages now come from the translation files in German, English, French and Italian, the tests cover more than 95 % of the code, and the whole code is typed and checked by mypy in strict mode on every push. Entity ids, attributes and settings stay as they are.
+- **Fixed: the closing time of the next draw was wrong outside the Swiss time zone.** *Next Draw* took the Swiss closing time as local time of your Home Assistant. In Switzerland nothing changes.
+- **Fixed: the repair notice stayed after the game was deleted** if swisslos.ch had never answered since the start.
+- **The Replay number and the 2nd Chance numbers are disabled by default** when a game is newly added; the numbers sensor and the card show both. Sensors you already have stay enabled.
+- **Entity names:** they stay the same words. If you renamed an entity yourself, Home Assistant 2026.11 and newer may now show the game in front of your name, and versions before 2026.10 show the game in front of every name.
+- When a game cannot be set up, the entry now says why in your language.
+
 ## 0.5.9 — 2026-12-27
 
 - **Fixed: the last tickets could not be removed by emptying the field.** Home Assistant leaves an emptied field out of the answer, and the dialog put the old text back.

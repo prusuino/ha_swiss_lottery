@@ -12,7 +12,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.swiss_lottery.const import CONF_GAME, CONF_TICKETS, DOMAIN, GAME_EUROMILLIONS, GAME_SWISSLOTTO
-from custom_components.swiss_lottery.swisslos import DrawResult, SwisslosCommunicationError
+from custom_components.swiss_lottery.swisslos import DrawResult, SwisslosCommunicationError, SwisslosParseError
 
 RESULT = DrawResult(
     game=GAME_SWISSLOTTO, draw_date=date(2026, 11, 7), numbers=(4, 11, 19, 27, 33, 41), bonus=(5,), replay=3,
@@ -98,3 +98,34 @@ async def test_emptied_tickets_are_removed(hass: HomeAssistant, enable_custom_in
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_TICKETS: []}
+
+
+@pytest.mark.parametrize(
+    ("error", "shown"),
+    [(SwisslosCommunicationError("offline"), "cannot_connect"), (SwisslosParseError("no numbers"), "invalid_page")],
+)
+async def test_setup_goes_on_after_an_error(hass: HomeAssistant, enable_custom_integrations, error, shown: str) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    answer = {CONF_GAME: GAME_SWISSLOTTO, CONF_TICKETS: "1 2 3 4 5 6 + 1"}
+    with patch("custom_components.swiss_lottery.swisslos.async_fetch_results", side_effect=error):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], answer)
+    assert result["errors"] == {"base": shown}
+    # The tickets already typed are offered again.
+    field = next(key for key in result["data_schema"].schema if key == CONF_TICKETS)
+    assert field.description == {"suggested_value": "1 2 3 4 5 6 + 1"}
+    with patch("custom_components.swiss_lottery.swisslos.async_fetch_results", return_value={GAME_SWISSLOTTO: RESULT}):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], answer)
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_options_refuse_too_many_tickets(hass: HomeAssistant, enable_custom_integrations) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=GAME_SWISSLOTTO, data={CONF_GAME: GAME_SWISSLOTTO}, options={CONF_TICKETS: []})
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_TICKETS: "1 2 3 4 5 6 + 1\n" * 11})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_TICKETS: "ticket_too_many"}
+    assert result["description_placeholders"]["line"] == "10"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_TICKETS: "1 2 3 4 5 6 + 1\n" * 10})
+    assert result["type"] is FlowResultType.CREATE_ENTRY and len(result["data"][CONF_TICKETS]) == 10

@@ -51,6 +51,62 @@
       }
     }
   },
+  "entity": {
+    "binary_sensor": {
+      "win": {
+        "name": "Vincita"
+      }
+    },
+    "sensor": {
+      "bonus_eurodreams": {
+        "name": "Numero Dream"
+      },
+      "bonus_euromillions": {
+        "name": "Stelle"
+      },
+      "bonus_swisslotto": {
+        "name": "Numero fortunato"
+      },
+      "draw_date": {
+        "name": "Data dell'estrazione"
+      },
+      "jackpot": {
+        "name": "Jackpot"
+      },
+      "joker": {
+        "name": "Joker"
+      },
+      "next_draw": {
+        "name": "Prossima estrazione"
+      },
+      "numbers": {
+        "name": "Numeri vincenti"
+      },
+      "replay": {
+        "name": "Numero Replay"
+      },
+      "second_chance": {
+        "name": "2a Chance"
+      },
+      "super_star": {
+        "name": "Super-Star"
+      },
+      "ticket": {
+        "name": "Schedina {n}"
+      }
+    }
+  },
+  "exceptions": {
+    "unreachable": {
+      "message": "swisslos.ch non è raggiungibile: {error}"
+    },
+    "page_changed": {
+      "message": "La pagina dei risultati di swisslos.ch non ha potuto essere letta: {error}"
+    },
+    "not_loaded": {
+      "message": "Non è stato possibile caricare i risultati di {game}."
+    }
+  },
   "triggers": {
     "ticket_won": {
       "name": "Una schedina ha vinto",

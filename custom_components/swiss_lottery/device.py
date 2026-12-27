@@ -1,19 +1,20 @@
 """Shared device info and entity-id helpers for all platforms."""
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from .const import CONF_GAME, CONFIGURATION_URL, DOMAIN, GAME_NAMES, GAME_SWISSLOTTO, VERSION
+from .coordinator import SwissLotteryConfigEntry
 from .localization import t
 
 
-def entry_game(entry: ConfigEntry) -> str:
-    return entry.data.get(CONF_GAME, GAME_SWISSLOTTO)
+def entry_game(entry: SwissLotteryConfigEntry) -> str:
+    game: str = entry.data.get(CONF_GAME, GAME_SWISSLOTTO)
+    return game
 
 
-def device_info(hass: HomeAssistant, entry: ConfigEntry) -> DeviceInfo:
+def device_info(hass: HomeAssistant, entry: SwissLotteryConfigEntry) -> DeviceInfo:
     game = entry_game(entry)
     return DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},

@@ -1,4 +1,46 @@
 {
+  "entity": {
+    "binary_sensor": {
+      "win": {
+        "default": "mdi:trophy"
+      }
+    },
+    "sensor": {
+      "bonus_eurodreams": {
+        "default": "mdi:star-circle"
+      },
+      "bonus_euromillions": {
+        "default": "mdi:star-circle"
+      },
+      "bonus_swisslotto": {
+        "default": "mdi:star-circle"
+      },
+      "jackpot": {
+        "default": "mdi:cash-multiple"
+      },
+      "joker": {
+        "default": "mdi:cards-playing"
+      },
+      "next_draw": {
+        "default": "mdi:calendar-clock"
+      },
+      "numbers": {
+        "default": "mdi:dice-multiple"
+      },
+      "replay": {
+        "default": "mdi:replay"
+      },
+      "second_chance": {
+        "default": "mdi:numeric"
+      },
+      "super_star": {
+        "default": "mdi:cards-playing"
+      },
+      "ticket": {
+        "default": "mdi:ticket-confirmation"
+      }
+    }
+  },
   "triggers": {
     "ticket_won": {
       "trigger": "mdi:trophy"

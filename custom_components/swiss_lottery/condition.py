@@ -20,7 +20,7 @@ try:
     from homeassistant.helpers.automation import DomainSpec
     from homeassistant.helpers.condition import Condition, make_entity_state_condition
 except ImportError:  # Home Assistant before 2026.11: no condition platform API
-    CONDITIONS: dict = {}
+    CONDITIONS: dict[str, type[Condition]] = {}
 else:
     WIN_DOMAIN_SPECS = {BINARY_SENSOR_DOMAIN: DomainSpec()}
 
@@ -34,24 +34,24 @@ else:
             and entry.platform == DOMAIN
         }
 
-    class _TicketHasWon(make_entity_state_condition(WIN_DOMAIN_SPECS, STATE_ON)):
+    class _TicketHasWon(make_entity_state_condition(WIN_DOMAIN_SPECS, STATE_ON)):  # type: ignore[misc]
         """The win entity is on."""
 
         def entity_filter(self, entities: set[str]) -> set[str]:
             return _own_entities(self._hass, super().entity_filter(entities))
 
-    class _NoTicketHasWon(make_entity_state_condition(WIN_DOMAIN_SPECS, STATE_OFF)):
+    class _NoTicketHasWon(make_entity_state_condition(WIN_DOMAIN_SPECS, STATE_OFF)):  # type: ignore[misc]
         """The win entity is off."""
 
         def entity_filter(self, entities: set[str]) -> set[str]:
             return _own_entities(self._hass, super().entity_filter(entities))
 
-    CONDITIONS: dict[str, type[Condition]] = {
+    CONDITIONS = {
         "ticket_has_won": _TicketHasWon,
         "no_ticket_has_won": _NoTicketHasWon,
     }
 
 
-async def async_get_conditions(hass: HomeAssistant) -> dict:
+async def async_get_conditions(hass: HomeAssistant) -> dict[str, type[Condition]]:
     """Return the conditions of this integration."""
     return CONDITIONS

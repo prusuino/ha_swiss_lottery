@@ -4,23 +4,25 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTRIBUTION, DOMAIN
-from .coordinator import SwisslosCoordinator
+from .coordinator import SwissLotteryConfigEntry, SwisslosCoordinator
 from .device import device_info, entry_game
-from .localization import t
 from .sensor import entry_tickets, ticket_dict
+from .swisslos import DrawResult
 from .tickets import Ticket
+
+# The coordinator fetches, the entity only reads.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: SwissLotteryConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: SwisslosCoordinator = entry.runtime_data
+    coordinator = entry.runtime_data
     async_add_entities([WinBinarySensor(hass, coordinator, entry, entry_tickets(entry))])
 
 
@@ -31,24 +33,23 @@ class WinBinarySensor(CoordinatorEntity[SwisslosCoordinator], BinarySensorEntity
     on the transition to on and read the winning tickets from the attributes.
     """
 
-    _attr_has_entity_name = False
-    _attr_icon = "mdi:trophy"
+    _attr_has_entity_name = True
+    _attr_translation_key = "win"
 
     def __init__(
-        self, hass: HomeAssistant, coordinator: SwisslosCoordinator, entry: ConfigEntry, tickets: list[Ticket]
+        self, hass: HomeAssistant, coordinator: SwisslosCoordinator, entry: SwissLotteryConfigEntry, tickets: list[Ticket]
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry
         self._game = entry_game(entry)
         self._tickets = tickets
-        self._attr_name = t("win_sensor_name", hass)
         self._attr_unique_id = f"{entry.entry_id}_win"
         self._attr_device_info = device_info(hass, entry)
         self._attr_attribution = ATTRIBUTION
         self.entity_id = f"binary_sensor.{DOMAIN}_{self._game}_win"
 
     @property
-    def _result(self):
+    def _result(self) -> DrawResult | None:
         data = self.coordinator.data
         return data.get(self._game) if data else None
 

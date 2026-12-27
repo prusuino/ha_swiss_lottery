@@ -10,6 +10,7 @@ import asyncio
 import logging
 from datetime import timedelta
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -65,21 +66,35 @@ class SwisslosCoordinator(DataUpdateCoordinator[dict[str, swisslos.DrawResult]])
             results = await swisslos.async_fetch_results(async_get_clientsession(self.hass), self._games())
         except swisslos.SwisslosCommunicationError as err:
             self.issues.failure("unreachable", {"host": "swisslos.ch"})
-            raise UpdateFailed(f"swisslos.ch unreachable: {err}") from err
+            raise UpdateFailed(
+                f"swisslos.ch unreachable: {err}",
+                translation_domain=DOMAIN,
+                translation_key="unreachable",
+                translation_placeholders={"error": str(err)},
+            ) from err
         except swisslos.SwisslosParseError as err:
             # The page changed: that does not fix itself, an update of the
             # integration is needed. Three times in a row rules out a glitch.
             self.issues.failure("page_changed", {"error": str(err)})
-            raise UpdateFailed(f"swisslos.ch page not understood: {err}") from err
+            raise UpdateFailed(
+                f"swisslos.ch page not understood: {err}",
+                translation_domain=DOMAIN,
+                translation_key="page_changed",
+                translation_placeholders={"error": str(err)},
+            ) from err
         self.issues.clear("unreachable")
         self.issues.clear("page_changed")
         return results
 
 
+# Every game entry shares the one coordinator; runtime_data points at it.
+type SwissLotteryConfigEntry = ConfigEntry[SwisslosCoordinator]
+
+
 def get_coordinator(hass: HomeAssistant) -> SwisslosCoordinator:
     """The instance-wide coordinator, created on first use."""
     store = hass.data.setdefault(DOMAIN, {})
-    coordinator = store.get(DATA_COORDINATOR)
+    coordinator: SwisslosCoordinator | None = store.get(DATA_COORDINATOR)
     if coordinator is None:
         coordinator = SwisslosCoordinator(hass)
         store[DATA_COORDINATOR] = coordinator

@@ -18,9 +18,11 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, tzinfo as TzInfo
 from html.parser import HTMLParser
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import aiohttp
@@ -71,7 +73,7 @@ class _Node:
             parts.append(child if isinstance(child, str) else child.text())
         return re.sub(r"\s+", " ", "".join(parts)).strip()
 
-    def iter(self):
+    def iter(self) -> Iterator[_Node]:
         for child in self.children:
             if isinstance(child, _Node):
                 yield child
@@ -100,24 +102,24 @@ class _TreeBuilder(HTMLParser):
         self.root = _Node("root", {}, None)
         self._cur = self.root
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         node = _Node(tag, {k: (v or "") for k, v in attrs}, self._cur)
         self._cur.children.append(node)
         if tag not in _VOID:
             self._cur = node
 
-    def handle_startendtag(self, tag, attrs):
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._cur.children.append(_Node(tag, {k: (v or "") for k, v in attrs}, self._cur))
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: str) -> None:
         # Close the nearest open element with this tag; tolerate stray end tags.
-        node = self._cur
+        node: _Node | None = self._cur
         while node is not None and node.tag != tag:
             node = node.parent
         if node is not None and node.parent is not None:
             self._cur = node.parent
 
-    def handle_data(self, data):
+    def handle_data(self, data: str) -> None:
         if data:
             self._cur.children.append(data)
 
@@ -193,7 +195,7 @@ _BONUS_NUMBER_CLASSES = (
 _DATE_RE = re.compile(r"(\d{2})\.(\d{2})\.(\d{4})")
 _TIME_RE = re.compile(r"\b(\d{1,2}:\d{2})\b")
 # The header writes its times in UTC; draws and closing times are Swiss time.
-_SWISS_TZ = ZoneInfo("Europe/Zurich")
+SWISS_TZ = ZoneInfo("Europe/Zurich")
 
 
 def _parse_date(text: str) -> date | None:
@@ -258,7 +260,7 @@ def _parse_table(table: _Node) -> tuple[PrizeTier, ...]:
     return tuple(tiers)
 
 
-def _header_data(root: _Node) -> dict:
+def _header_data(root: _Node) -> dict[str, Any]:
     """What the page header knows about the latest draw of every game.
 
     `<app-header winning-numbers='{"swissLotto": {...}, ...}'>`: closing time
@@ -277,7 +279,7 @@ def _header_data(root: _Node) -> dict:
     return {}
 
 
-def _header_time(value) -> datetime | None:
+def _header_time(value: object) -> datetime | None:
     """'2026-11-25T18:00:00Z' → the same moment in Swiss time."""
     if not isinstance(value, str):
         return None
@@ -287,7 +289,7 @@ def _header_time(value) -> datetime | None:
         return None
     if moment.tzinfo is None:
         return None
-    return moment.astimezone(_SWISS_TZ)
+    return moment.astimezone(SWISS_TZ)
 
 
 def _jackpot_in(table: _Node) -> float | None:
@@ -481,7 +483,7 @@ async def async_fetch_results(
     return out
 
 
-def next_draw_datetime(result: DrawResult, tzinfo) -> datetime | None:
+def next_draw_datetime(result: DrawResult, tzinfo: TzInfo) -> datetime | None:
     """Closing time of the next draw as an aware datetime (None if unknown)."""
     if result.next_draw is None:
         return None

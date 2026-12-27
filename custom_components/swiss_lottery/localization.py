@@ -1,8 +1,8 @@
-"""Runtime string localization (entity names, device info).
+"""Runtime string localization (manufacturer and model of the device).
 
-Home Assistant's translation files only cover config-flow text and entity
-state values. The names this integration assigns in Python are looked up
-here, keyed by hass.config.language, with English as the fallback.
+The entity names and error messages are in the translation files. Home
+Assistant does not translate these two device texts, so they are looked up here,
+keyed by hass.config.language, with English as the fallback.
 """
 from __future__ import annotations
 
@@ -23,77 +23,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "fr": "Résultats de tirage publiés (swisslos.ch)",
         "it": "Risultati delle estrazioni pubblicati (swisslos.ch)",
     },
-    "numbers_sensor_name": {
-        "de": "Gewinnzahlen",
-        "en": "Winning Numbers",
-        "fr": "Numéros gagnants",
-        "it": "Numeri vincenti",
-    },
-    "bonus_swisslotto": {
-        "de": "Glückszahl",
-        "en": "Lucky Number",
-        "fr": "Numéro chance",
-        "it": "Numero fortunato",
-    },
-    "bonus_euromillions": {
-        "de": "Sterne",
-        "en": "Stars",
-        "fr": "Étoiles",
-        "it": "Stelle",
-    },
-    "bonus_eurodreams": {
-        "de": "Dream-Zahl",
-        "en": "Dream Number",
-        "fr": "Numéro Dream",
-        "it": "Numero Dream",
-    },
-    "replay_sensor_name": {
-        "de": "Replay-Zahl",
-        "en": "Replay Number",
-        "fr": "Numéro Replay",
-        "it": "Numero Replay",
-    },
-    "second_chance_sensor_name": {
-        "de": "2. Chance",
-        "en": "2nd Chance",
-        "fr": "2e Chance",
-        "it": "2a Chance",
-    },
-    "draw_date_sensor_name": {
-        "de": "Ziehungsdatum",
-        "en": "Draw Date",
-        "fr": "Date du tirage",
-        "it": "Data dell'estrazione",
-    },
-    "jackpot_sensor_name": {
-        "de": "Jackpot",
-        "en": "Jackpot",
-        "fr": "Jackpot",
-        "it": "Jackpot",
-    },
-    "next_draw_sensor_name": {
-        "de": "Nächste Ziehung",
-        "en": "Next Draw",
-        "fr": "Prochain tirage",
-        "it": "Prossima estrazione",
-    },
-    "ticket_sensor_name": {
-        "de": "Tipp {n}",
-        "en": "Ticket {n}",
-        "fr": "Grille {n}",
-        "it": "Schedina {n}",
-    },
-    "win_sensor_name": {
-        "de": "Gewinn",
-        "en": "Win",
-        "fr": "Gain",
-        "it": "Vincita",
-    },
 }
 
 
-def t(key: str, hass: HomeAssistant, **kwargs) -> str:
+def t(key: str, hass: HomeAssistant) -> str:
     lang = (hass.config.language or "en").split("-")[0].lower()
     table = STRINGS[key]
-    text = table.get(lang) or table["en"]
-    return text.format(**kwargs) if kwargs else text
+    return table.get(lang) or table["en"]

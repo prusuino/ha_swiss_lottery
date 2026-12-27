@@ -10,6 +10,8 @@ version the module still imports, but offers no triggers.
 """
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorDeviceClass
 from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -17,6 +19,9 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
+
+if TYPE_CHECKING:
+    from homeassistant.helpers.trigger import EntityTargetStateTriggerBase, NotTriggeredReasonReporter, TriggerConfig
 
 try:
     from homeassistant.helpers.automation import DomainSpec
@@ -27,7 +32,7 @@ try:
         make_entity_target_state_trigger,
     )
 except ImportError:  # Home Assistant before 2026.10: no trigger platform API
-    TRIGGERS: dict = {}
+    TRIGGERS: dict[str, type[Trigger]] = {}
 else:
     WIN_DOMAIN_SPECS = {BINARY_SENSOR_DOMAIN: DomainSpec()}
     DRAW_DATE_DOMAIN_SPECS = {SENSOR_DOMAIN: DomainSpec(device_class=SensorDeviceClass.DATE)}
@@ -45,7 +50,14 @@ else:
 
     _GAP = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
-    class _AcrossGaps:
+    # Mixed into the core's target-state trigger; the type checker sees its
+    # base here, at run time it is a plain class.
+    if TYPE_CHECKING:
+        _TargetStateBase = EntityTargetStateTriggerBase
+    else:
+        _TargetStateBase = object
+
+    class _AcrossGaps(_TargetStateBase):
         """Lets a target-state trigger see a change that follows a gap.
 
         The core skips every change out of "unavailable" or "unknown". While
@@ -65,7 +77,7 @@ else:
         _excluded_from_states = frozenset()
         _fire_without_history = False
 
-        def __init__(self, hass: HomeAssistant, config) -> None:
+        def __init__(self, hass: HomeAssistant, config: TriggerConfig) -> None:
             super().__init__(hass, config)
             self._last_state: dict[str, str] = {}
             self._previous_state: dict[str, str | None] = {}
@@ -80,14 +92,16 @@ else:
                     self._last_state[entity_id] = self._get_tracked_value(state)
             return kept
 
-        def is_valid_state(self, state, report_not_triggered) -> bool:
+        def is_valid_state(self, state: State, report_not_triggered: NotTriggeredReasonReporter) -> bool:
             self._previous_state[state.entity_id] = self._last_state.get(state.entity_id)
             self._last_state[state.entity_id] = self._get_tracked_value(state)
-            return super().is_valid_state(state, report_not_triggered)
+            result: bool = super().is_valid_state(state, report_not_triggered)
+            return result
 
-        def is_valid_transition(self, from_state, to_state) -> bool:
+        def is_valid_transition(self, from_state: State, to_state: State) -> bool:
             if from_state.state not in _GAP:
-                return super().is_valid_transition(from_state, to_state)
+                result: bool = super().is_valid_transition(from_state, to_state)
+                return result
             before = self._previous_state.get(to_state.entity_id)
             if before is None:
                 return self._fire_without_history
@@ -97,7 +111,7 @@ else:
         """The draw a win entity speaks of."""
         return state.attributes.get("draw_date")
 
-    class _TicketWon(_AcrossGaps, make_entity_target_state_trigger(WIN_DOMAIN_SPECS, STATE_ON)):
+    class _TicketWon(_AcrossGaps, make_entity_target_state_trigger(WIN_DOMAIN_SPECS, STATE_ON)):  # type: ignore[misc]
         """The win entity switches to on: at least one ticket won the latest draw.
 
         When the next draw wins as well the entity stays on and only its draw
@@ -106,7 +120,7 @@ else:
 
         _fire_without_history = True
 
-        def __init__(self, hass: HomeAssistant, config) -> None:
+        def __init__(self, hass: HomeAssistant, config: TriggerConfig) -> None:
             super().__init__(hass, config)
             self._last_draw: dict[str, str | None] = {}
             self._previous_draw: dict[str, str | None] = {}
@@ -119,7 +133,7 @@ else:
                     self._last_draw[entity_id] = _draw(state)
             return kept
 
-        def is_valid_state(self, state: State, report_not_triggered) -> bool:
+        def is_valid_state(self, state: State, report_not_triggered: NotTriggeredReasonReporter) -> bool:
             self._previous_draw[state.entity_id] = self._last_draw.get(state.entity_id)
             self._last_draw[state.entity_id] = _draw(state)
             return super().is_valid_state(state, report_not_triggered)
@@ -139,7 +153,7 @@ else:
         _domain_specs = DRAW_DATE_DOMAIN_SPECS
         _excluded_from_states = frozenset()
 
-        def __init__(self, hass: HomeAssistant, config) -> None:
+        def __init__(self, hass: HomeAssistant, config: TriggerConfig) -> None:
             super().__init__(hass, config)
             self._last_draw: dict[str, str] = {}
             self._previous_draw: dict[str, str | None] = {}
@@ -147,7 +161,7 @@ else:
         def entity_filter(self, entities: set[str]) -> set[str]:
             return _own_entities(self._hass, super().entity_filter(entities))
 
-        def is_valid_state(self, state: State, report_not_triggered) -> bool:
+        def is_valid_state(self, state: State, report_not_triggered: NotTriggeredReasonReporter) -> bool:
             self._previous_draw[state.entity_id] = self._last_draw.get(state.entity_id)
             self._last_draw[state.entity_id] = state.state
             return True
@@ -159,20 +173,20 @@ else:
             return from_state.state != to_state.state
 
     class _JackpotCrossedThreshold(
-        make_entity_numerical_state_crossed_threshold_trigger(JACKPOT_DOMAIN_SPECS, "CHF")
+        make_entity_numerical_state_crossed_threshold_trigger(JACKPOT_DOMAIN_SPECS, "CHF")  # type: ignore[misc]
     ):
         """The jackpot entity crosses into the configured range."""
 
         def entity_filter(self, entities: set[str]) -> set[str]:
             return _own_entities(self._hass, super().entity_filter(entities))
 
-    TRIGGERS: dict[str, type[Trigger]] = {
+    TRIGGERS = {
         "ticket_won": _TicketWon,
         "draw_published": _DrawPublished,
         "jackpot_crossed_threshold": _JackpotCrossedThreshold,
     }
 
 
-async def async_get_triggers(hass: HomeAssistant) -> dict:
+async def async_get_triggers(hass: HomeAssistant) -> dict[str, type[Trigger]]:
     """Return the triggers of this integration."""
     return TRIGGERS

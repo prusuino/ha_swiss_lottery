@@ -47,7 +47,7 @@ async def test_entry_sets_up_entities_and_unloads(hass: HomeAssistant, enable_cu
     # the draw is shown, the ticket (5 numbers + lucky number, no such tier) has not won
     numbers = hass.states.get("sensor.swiss_lottery_swisslotto_numbers")
     assert numbers is not None and numbers.state.startswith("4, 11, 19, 27, 33, 41")
-    assert hass.states.get("sensor.swiss_lottery_swisslotto_replay").state == "3"
+    assert numbers.attributes["replay"] == 3
     assert hass.states.get("binary_sensor.swiss_lottery_swisslotto_win").state == "off"
 
     assert await hass.config_entries.async_unload(entry.entry_id)

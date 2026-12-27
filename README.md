@@ -8,7 +8,7 @@
 [![Validate](https://github.com/prusuino/ha_swiss_lottery/actions/workflows/validate.yml/badge.svg)](https://github.com/prusuino/ha_swiss_lottery/actions/workflows/validate.yml)
 [![Tests](https://github.com/prusuino/ha_swiss_lottery/actions/workflows/tests.yml/badge.svg)](https://github.com/prusuino/ha_swiss_lottery/actions/workflows/tests.yml)
 [![Home Assistant](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprusuino%2Fha_swiss_lottery%2Fmain%2Fhacs.json&query=%24.homeassistant&label=Home%20Assistant&suffix=%2B&color=41BDF5)](https://www.home-assistant.io/)
-[![Quality scale](https://img.shields.io/badge/Quality%20Scale-Bronze-cd7f32.svg)](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+[![Quality scale](https://img.shields.io/badge/Quality%20Scale-Platinum-e5e4e2.svg)](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
 [![Downloads](https://img.shields.io/github/downloads/prusuino/ha_swiss_lottery/total?label=Downloads&color=brightgreen)](https://github.com/prusuino/ha_swiss_lottery/releases)
 <a href="https://www.buymeacoffee.com/prusuino"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="20"></a>
 
@@ -50,8 +50,8 @@ Add the integration once per game. Each game becomes a device with these entitie
 | `sensor.swiss_lottery_<game>_next_draw` | Closing time of the next draw (timestamp): tickets must be in before it. |
 | `sensor.swiss_lottery_<game>_jackpot` | Jackpot of the next draw in CHF, as published (Swiss Lotto, EuroMillions). The Joker / Super-Star jackpot is an attribute. |
 | `sensor.swiss_lottery_<game>_extra_game` | The drawn Joker number (Swiss Lotto) or Super-Star code (EuroMillions), with that game's prize ranks as attributes. |
-| `sensor.swiss_lottery_swisslotto_replay` | The Replay number of the Swiss Lotto draw. |
-| `sensor.swiss_lottery_euromillions_second_chance` | The five 2nd Chance numbers of the EuroMillions draw. |
+| `sensor.swiss_lottery_swisslotto_replay` | The Replay number of the Swiss Lotto draw. Disabled by default on new installations (the numbers sensor and the card show it too); enable it on the device page if you want it. |
+| `sensor.swiss_lottery_euromillions_second_chance` | The five 2nd Chance numbers of the EuroMillions draw. Disabled by default on new installations (the numbers sensor and the card show them too); enable it on the device page if you want it. |
 | `sensor.swiss_lottery_<game>_ticket_<n>` | One per configured ticket: the number of main numbers matched in the latest draw. Attributes: the matched numbers, matched bonus numbers, the prize rank (e.g. `5+1`), the prize and whether the ticket won. |
 | `binary_sensor.swiss_lottery_<game>_win` | On when at least one of your tickets won in the latest draw; the winning tickets with rank and prize are attributes. Trigger a notification on it. |
 
@@ -278,14 +278,14 @@ Replay, Joker and Super-Star are not checked automatically – their numbers are
 
 ## Quality scale
 
-The integration declares **Bronze** on the [Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/): a config flow with tests, unique ids for every entity, brand images, installation and removal instructions, a connection check before an entry is created, no duplicate entries, runtime data on the config entry, and the other Bronze rules. The tier is self-assessed, as it is for every custom integration; the per-rule status, including what is still open for Silver and Gold, is in `custom_components/swiss_lottery/quality_scale.yaml`.
+The integration declares **Platinum** on the [Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/). Bronze: a config flow with tests, unique ids for every entity, brand images, installation and removal instructions, a connection check before an entry is created, no duplicate entries, runtime data on the config entry. Silver on top of it: entities turn unavailable when the results cannot be read and that is logged once, entries unload cleanly, every setup and Configure parameter is documented, parallel updates are declared, and the tests cover more than 95 % of the code (the test workflow fails below that). Gold on top of that: a device per game, a diagnostics download, repair notices, entity names, icons and error messages from the translation files in German, English, French and Italian, the two rarely needed sensors disabled by default, and documentation of the data updates, use cases, examples, known limitations and troubleshooting. Platinum on top of that: no Python dependencies and Home Assistant's own web session for every request, and the whole code is typed and checked by mypy in strict mode on every push. The tier is self-assessed, as it is for every custom integration; the per-rule status is in `custom_components/swiss_lottery/quality_scale.yaml`.
 
 ## Notes
 
 - **Repairs.** When swisslos.ch has not answered for three refreshes in a row, or when its results page could not be read three times (the page changed and the integration needs an update), a notice appears under **Settings → Repairs**; it disappears on its own with the next successful refresh.
 - The jackpot shown is the amount Swisslos publishes for the next draw. EuroDreams has no jackpot (its top prize is an annuity, shown as published text).
 - A ticket's prize is the published quota of its rank for that draw. Swisslos may correct quotas after publication; the official result is the one Swisslos publishes.
-- If swisslos.ch is unreachable or changes its page layout, the entities become `unavailable` rather than showing stale numbers, and recover with the next successful refresh.
+- If swisslos.ch is unreachable or changes its page layout, the entities become `unavailable` rather than showing stale numbers, and recover with the next successful refresh. The pages of your games are read together: if one of them fails, all games are unavailable until the next refresh.
 - This integration is unofficial and not affiliated with, endorsed by, or supported by Swisslos. It only reads the results Swisslos publishes on its website.
 - **Download diagnostics** (entry menu under **Settings → Devices & services**) gives the entry's configuration, what the integration last fetched and the current state of its entities, with your ticket numbers, coordinates, credentials and the entry's title and unique id redacted. Entity ids and names stay readable and can contain a place or stop name, so look through the file before attaching it to a public issue.
 

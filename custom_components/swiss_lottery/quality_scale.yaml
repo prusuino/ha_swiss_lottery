@@ -5,7 +5,7 @@ rules:
     comment: The integration has no actions.
   appropriate-polling:
     status: done
-    comment: One request per hour for all games together; results appear within the hour after a draw.
+    comment: One request per hour and configured game; results appear within the hour after a draw.
   brands: done
   common-modules:
     status: done
@@ -25,7 +25,9 @@ rules:
     status: done
     comment: Entities subscribe to the shared coordinator in async_added_to_hass.
   entity-unique-id: done
-  has-entity-name: done
+  has-entity-name:
+    status: done
+    comment: Every entity has has_entity_name and a translation key; its name follows the device name.
   runtime-data:
     status: done
     comment: Each entry's runtime_data is the shared coordinator.
@@ -43,11 +45,15 @@ rules:
   entity-unavailable: done
   integration-owner: done
   log-when-unavailable: done
-  parallel-updates: todo
+  parallel-updates:
+    status: done
+    comment: PARALLEL_UPDATES = 0 in sensor.py and binary_sensor.py; the coordinator fetches, the entities only read.
   reauthentication-flow:
     status: exempt
     comment: The public results page needs no credentials.
-  test-coverage: todo
+  test-coverage:
+    status: done
+    comment: 97 % with branches; the test workflow fails below 95 %.
 
   # Gold
   devices: done
@@ -65,17 +71,25 @@ rules:
     status: exempt
     comment: No devices.
   docs-supported-functions: done
-  docs-troubleshooting: todo
+  docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices:
     status: exempt
     comment: One device per game.
   entity-category: done
   entity-device-class: done
-  entity-disabled-by-default: todo
-  entity-translations: todo
-  exception-translations: todo
-  icon-translations: done
+  entity-disabled-by-default:
+    status: done
+    comment: The Replay number and the 2nd Chance numbers are disabled by default (the numbers sensor and the card carry both); every other entity is a primary value or used by the triggers and the dashboard strategy.
+  entity-translations:
+    status: done
+    comment: Names from entity.<platform>.<key>.name in German, English, French and Italian, the ticket sensors with the ticket number as a placeholder. The game names (device) are not translated; manufacturer and model come from localization.py.
+  exception-translations:
+    status: done
+    comment: Every UpdateFailed and ConfigEntryNotReady carries a translation key (exceptions in strings.json).
+  icon-translations:
+    status: done
+    comment: Entity icons in icons.json under entity.<platform>, next to those of the triggers and conditions; the draw date uses the icon of its device class.
   reconfiguration-flow:
     status: exempt
     comment: An entry is one game; the tickets are options.
@@ -87,4 +101,6 @@ rules:
   # Platinum
   async-dependency: done
   inject-websession: done
-  strict-typing: todo
+  strict-typing:
+    status: done
+    comment: mypy in strict mode over the whole integration on every push (the Types workflow).

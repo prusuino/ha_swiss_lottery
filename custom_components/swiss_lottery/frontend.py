@@ -14,10 +14,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .coordinator import SwissLotteryConfigEntry
 from .static_files import async_serve_files
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ CARD_URL_BASE = f"{FILES_URL_BASE}/{CARD_FILENAME}"
 _REGISTERED_FLAG = f"{DOMAIN}_card_served"
 
 
-async def async_serve_card(hass: HomeAssistant, entry: ConfigEntry) -> None:
+async def async_serve_card(hass: HomeAssistant, entry: SwissLotteryConfigEntry) -> None:
     """Make the bundled card file reachable over HTTP.
 
     Idempotent per HA run; safe to call from every config entry setup. The

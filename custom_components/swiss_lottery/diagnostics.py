@@ -14,10 +14,10 @@ from dataclasses import asdict, is_dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
+from .coordinator import SwissLotteryConfigEntry
 
 REDACTED = "**REDACTED**"
 TO_REDACT = {"address", "lat", "latitude", "lon", "longitude", "matched", "matched_bonus", "tickets"}
@@ -43,11 +43,11 @@ def _compact(value: Any, depth: int = 0) -> Any:
             out["…"] = f"{len(items) - MAX_ITEMS} more keys ({len(items)} total)"
         return out
     if isinstance(value, (list, tuple, set, frozenset)):
-        items = list(value)
-        out = [_compact(v, depth + 1) for v in items[:MAX_ITEMS]]
-        if len(items) > MAX_ITEMS:
-            out.append(f"… {len(items) - MAX_ITEMS} more ({len(items)} total)")
-        return out
+        entries = list(value)
+        cut = [_compact(v, depth + 1) for v in entries[:MAX_ITEMS]]
+        if len(entries) > MAX_ITEMS:
+            cut.append(f"… {len(entries) - MAX_ITEMS} more ({len(entries)} total)")
+        return cut
     if isinstance(value, (datetime, date)):
         return value.isoformat()
     if isinstance(value, timedelta):
@@ -78,12 +78,12 @@ def _coordinator_info(coordinator: Any) -> dict[str, Any]:
     }
 
 
-def _coordinators(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+def _coordinators(hass: HomeAssistant, entry: SwissLotteryConfigEntry) -> dict[str, Any]:
     # One shared coordinator serves every game entry.
     return {"swisslos": getattr(entry, "runtime_data", None)}
 
 
-async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: SwissLotteryConfigEntry) -> dict[str, Any]:
     registry = er.async_get(hass)
     entities = []
     for reg in er.async_entries_for_config_entry(registry, entry.entry_id):
