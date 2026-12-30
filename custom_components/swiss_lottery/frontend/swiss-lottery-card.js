@@ -130,6 +130,26 @@ function ball(n, cls) {
   return `<span class="ball ${esc(cls || "")}">${esc(n)}</span>`;
 }
 
+/* Writes a card's content. The <ha-card> stays in place and only what is in
+ * it is replaced, and only when it differs: a new <ha-card> has no height
+ * until it has rendered itself, the page would be shorter for that moment and
+ * the browser would lose its scroll position. */
+function paint(card, root, css, html) {
+  if (!card._frame) {
+    root.innerHTML = "<style></style><ha-card></ha-card>";
+    card._frame = { style: root.querySelector("style"), body: root.querySelector("ha-card") };
+  }
+  const frame = card._frame;
+  if (frame.css !== css) {
+    frame.style.textContent = css;
+    frame.css = css;
+  }
+  if (frame.html !== html) {
+    frame.body.innerHTML = html;
+    frame.html = html;
+  }
+}
+
 class SwissLotteryCard extends HTMLElement {
   setConfig(config) {
     if (!config || !config.entity) throw new Error("entity (winning-numbers sensor) is required");
@@ -248,7 +268,7 @@ class SwissLotteryCard extends HTMLElement {
     }
 
     const date = a.draw_date ? `<span class="date">${esc(L(hass, "draw_of"))} ${fmtDate(hass, a.draw_date)}</span>` : "";
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div class="head"><span class="title">${esc(title)}</span>${date}</div>${body}</ha-card>`;
+    paint(this, this.shadowRoot, STYLE, `<div class="head"><span class="title">${esc(title)}</span>${date}</div>${body}`);
   }
 }
 

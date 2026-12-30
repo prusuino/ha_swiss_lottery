@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: a dashboard with the card could jump back to the top while scrolling.** Every state change of any entity rebuilt the card, and for a moment it had no height. The card now stays in place, and its content is written only when it changes.
+
 ## 0.6.1 — 2026-12-27
 
 - **One game that cannot be read no longer takes the others away.** If swisslos.ch answers for EuroMillions but not for Swiss Lotto, only the Swiss Lotto entities are unavailable. The log says which game it is, once when it fails and once when it is back.
