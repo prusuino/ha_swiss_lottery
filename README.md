@@ -110,7 +110,8 @@ automation:
           title: Swiss Lotto
           message: >-
             {% set w = state_attr('binary_sensor.swiss_lottery_swisslotto_win', 'winning_tickets') %}
-            Ticket {{ w[0].ticket }} won: rank {{ w[0].rank }}, CHF {{ w[0].prize }}
+            Ticket {{ w[0].ticket }} won: rank {{ w[0].rank }},
+            {{ w[0].prize_text if w[0].prize is none else 'CHF ' ~ w[0].prize }}
 ```
 
 Before Home Assistant 2026.10 use a state trigger on the win sensor (`to: "on"`). It misses a win in the draw right after a winning one, because the sensor then stays on.

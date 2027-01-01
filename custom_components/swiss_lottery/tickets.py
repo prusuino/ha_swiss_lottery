@@ -48,6 +48,10 @@ class TicketResult:
         return len(self.matched_bonus)
 
 
+# prize_text of a ticket in a rank for which no amount is published.
+PRIZE_JACKPOT = "Jackpot"
+PRIZE_NOT_PUBLISHED = "amount not published"
+
 _SPLIT_RE = re.compile(r"\s*[+/|]\s*")
 _NUM_RE = re.compile(r"\d+")
 
@@ -104,11 +108,14 @@ def evaluate(ticket: Ticket, result: DrawResult) -> TicketResult:
     tier = _tier_for(result.tiers, len(matched), len(matched_bonus))
     if tier is None:
         return TicketResult(ticket, matched, matched_bonus, None, None, None, False)
-    # Swisslos prints 0.00 for a rank nobody hit: the quota of a top rank is
-    # only computed when there is a winner. A ticket that lands in such a
-    # rank has won it (the jackpot, typically); the amount is not published.
+    # Swisslos prints 0.00 for a rank nobody hit: the quota of a rank is only
+    # computed when there is a winner. A ticket that lands in such a rank has
+    # hit it, but there is no published amount. Only the top rank of the game
+    # (the first row of the table) is the jackpot; a lower rank, e.g. five
+    # numbers without a star, is not.
     if tier.prize == 0 and (tier.winners or 0) == 0:
-        return TicketResult(ticket, matched, matched_bonus, tier.label, None, "Jackpot", True)
+        text = PRIZE_JACKPOT if tier is result.tiers[0] else PRIZE_NOT_PUBLISHED
+        return TicketResult(ticket, matched, matched_bonus, tier.label, None, text, True)
     # An unparsable text (EuroDreams annuity) is a win as well.
     won = tier.prize is None or tier.prize > 0
     return TicketResult(ticket, matched, matched_bonus, tier.label, tier.prize, tier.prize_text, won)

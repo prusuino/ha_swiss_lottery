@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3 — 2027-01-01
+
+- **Fixed: *Jackpot* for a rank that is none.** A rank whose number of winners and amount were not published yet was reported as the jackpot, for instance five correct numbers in EuroMillions. Only the top rank is the jackpot; for the others the ticket has won and the amount follows (`prize_text: amount not published`).
+
 ## 0.6.2 — 2026-12-30
 
 - **Fixed: a dashboard with the card could jump back to the top while scrolling.** Every state change of any entity rebuilt the card, and for a moment it had no height. The card now stays in place, and its content is written only when it changes.

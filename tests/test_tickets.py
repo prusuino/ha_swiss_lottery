@@ -7,7 +7,14 @@ import pytest
 
 from custom_components.swiss_lottery.const import GAME_EURODREAMS, GAME_EUROMILLIONS, GAME_SWISSLOTTO
 from custom_components.swiss_lottery.swisslos import DrawResult, PrizeTier
-from custom_components.swiss_lottery.tickets import Ticket, TicketError, evaluate, parse_ticket, parse_tickets
+from custom_components.swiss_lottery.tickets import (
+    PRIZE_NOT_PUBLISHED,
+    Ticket,
+    TicketError,
+    evaluate,
+    parse_ticket,
+    parse_tickets,
+)
 
 
 def test_parse_ticket_accepts_the_documented_formats() -> None:
@@ -101,3 +108,47 @@ def test_evaluate_matches_combined_eurodreams_labels() -> None:
     result = evaluate(ticket, _draw(tiers))
     assert result.tier == "6+1 & 5"
     assert result.won is True  # an annuity text is a win even without a plain amount
+
+
+EUROMILLIONS_TIERS = (
+    PrizeTier("5+2", 0, 0.0, "0.00"),
+    PrizeTier("5+1", 3, 250_000.0, "250'000.00"),
+    PrizeTier("5", 0, 0.0, "0.00"),
+    PrizeTier("4+2", 20, 1_500.0, "1'500.00"),
+    PrizeTier("2", 900_000, 4.5, "4.50"),
+)
+
+
+def _euromillions_draw() -> DrawResult:
+    return DrawResult(
+        game=GAME_EUROMILLIONS,
+        draw_date=date(2026, 11, 6),
+        numbers=(4, 11, 19, 27, 33),
+        bonus=(5, 9),
+        replay=None,
+        second_chance=(),
+        extra_game=None,
+        jackpot_chf=60_000_000.0,
+        next_draw=date(2026, 11, 10),
+        next_draw_closing="19:30",
+        tiers=EUROMILLIONS_TIERS,
+    )
+
+
+def test_evaluate_only_the_top_rank_is_the_jackpot() -> None:
+    top = evaluate(Ticket((4, 11, 19, 27, 33), (5, 9)), _euromillions_draw())
+    assert (top.tier, top.won, top.prize, top.prize_text) == ("5+2", True, None, "Jackpot")
+
+
+def test_evaluate_a_lower_rank_without_winners_is_no_jackpot() -> None:
+    """Five numbers and no star: a rank nobody hit, so no quota was computed."""
+    result = evaluate(Ticket((4, 11, 19, 27, 33), (1, 2)), _euromillions_draw())
+    assert result.tier == "5"
+    assert result.won is True
+    assert result.prize is None
+    assert result.prize_text == PRIZE_NOT_PUBLISHED
+    assert "jackpot" not in result.prize_text.lower()
+    # Swiss Lotto: six numbers without the lucky number are not the jackpot either.
+    tiers = (PrizeTier("6+1", 0, 0.0, "0.00"), PrizeTier("6", 0, 0.0, "0.00"), *TIERS[2:])
+    six = evaluate(Ticket((4, 11, 19, 27, 33, 41), (2,)), _draw(tiers))
+    assert (six.tier, six.won, six.prize, six.prize_text) == ("6", True, None, PRIZE_NOT_PUBLISHED)
